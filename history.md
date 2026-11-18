@@ -62,7 +62,7 @@ Changed:
 - gkit moves to v0.96.0, so the first update check after an upgrade asks the module proxy again.
 
 Deferred:
-- A pre-apply check of the region guardrail for `healthCheck` calls; no clean probe exists from the project account (plan.md IE3).
+- A pre-apply check of the region guardrail for `healthCheck` calls; no clean probe exists from the project account (tracked in plan.md).
 
 Decisions:
 - An unset `metadataHopLimit` stays unmanaged, so the image's default remains and existing specs plan no change.
