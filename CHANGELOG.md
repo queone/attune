@@ -3,6 +3,7 @@
 | Version | Summary |
 |---------|---------|
 | Unreleased | |
+| 1.18.2 | AC22 adopt Govna governance files v0.109.0 |
 | 1.18.1 | AC21 adopt Govna governance files v0.108.0 |
 | 1.18.0 | AC20: attune v1.18.0 shows new resource ids on apply; edit reads piped stdin |
 | 1.17.0 | AC19: attune v1.17.0 creates a health check's topic first; denials name the fix |
