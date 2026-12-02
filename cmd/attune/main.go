@@ -22,7 +22,7 @@ import (
 
 const (
 	programName    = "attune"
-	programVersion = "1.18.2"
+	programVersion = "1.19.0"
 	modulePath     = "github.com/queone/attune"
 	installPath    = modulePath + "/cmd/attune"
 )
@@ -52,16 +52,28 @@ const (
 )
 
 // storeVerbs are the commands that manage the spec store.
-var storeVerbs = []string{"init", "st", "add", "edit", "rename", "rm", "ls", "cat", "render", "key"}
+var storeVerbs = []string{"init", "st", "add", "edit", "rename", "rm", "ls", "cat", "render", "key", "log", "diff", "restore", "purge", "merge"}
+
+// messageVerbs are the store commands that save and so accept -m.
+var messageVerbs = []string{"init", "add", "edit", "rename", "rm", "key", "restore", "purge", "merge"}
 
 // app carries the process-level dependencies so tests can swap them for fakes.
 type app struct {
-	stdout     io.Writer
-	stderr     io.Writer
-	stdin      io.Reader
-	keys       lockbox.KeyStore
-	env        lockbox.Env
-	host       string
+	stdout io.Writer
+	stderr io.Writer
+	stdin  io.Reader
+	keys   lockbox.KeyStore
+	env    lockbox.Env
+	host   string
+	// user is the OS user every logged save names.
+	user string
+	// message is the -m reason for this command's save; messageSet
+	// reports that -m was given.
+	message    string
+	messageSet bool
+	// approve runs before restore, purge, or merge changes the store; a
+	// later Touch ID approval check belongs here.
+	approve    func(req approval) error
 	kdf        lockbox.KDF
 	goos       string
 	storeEnv   string
@@ -86,6 +98,7 @@ func newApp() *app {
 		keys:       lockbox.SecurityKeyStore{Service: "attune"},
 		env:        lockbox.EnvFromOS(),
 		host:       lockbox.Hostname(lockbox.DefaultExecutor, os.Hostname),
+		user:       os.Getenv("USER"),
 		kdf:        lockbox.DefaultKDF,
 		goos:       runtime.GOOS,
 		storeEnv:   os.Getenv("ATTUNE_STORE"),
@@ -95,6 +108,7 @@ func newApp() *app {
 		now:        time.Now,
 	}
 	a.readLine = a.terminalLine
+	a.approve = a.confirm
 	a.checkUpdate = checkUpdate
 	a.stderrTerminal = func() bool { return term.IsTerminal(int(os.Stderr.Fd())) }
 	return a
@@ -667,10 +681,15 @@ func helpDoc() help.Doc {
 				{Form: "add DIR | NAME [FILE]", Meaning: "import a directory of specs, or store one from a file or stdin"},
 				{Form: "edit NAME", Meaning: "change a stored spec in $EDITOR or from stdin and save a validated version"},
 				{Form: "rename OLD NEW", Meaning: "change an entry's name, keeping its versions"},
-				{Form: "rm NAME", Meaning: "forget an entry and its stored versions"},
+				{Form: "rm NAME", Meaning: "remove an entry; restore can bring it back"},
 				{Form: "ls [-b FIELD]", Meaning: "list entries by name, or by captured"},
 				{Form: "cat NAME", Meaning: "print one stored spec"},
 				{Form: "render [-o DIR] [-a] [-f]", Meaning: "write the stored specs into a browsable directory"},
+				{Form: "log [NAME]", Meaning: "list the store's saves, newest first, or only those that changed NAME"},
+				{Form: "diff SAVE [NAME]", Meaning: "show what one save changed"},
+				{Form: "restore NAME SAVE", Meaning: "put a spec back to how it was at SAVE; validated like edit"},
+				{Form: "purge NAME", Meaning: "erase a removed spec's stored content for good, after typing NAME"},
+				{Form: "merge COPY [-k KEY=SIDE]...", Meaning: "take in a sync conflict copy's changes"},
 				{Form: "key show", Meaning: "store path, key id, keychain and store state"},
 				{Form: "key restore", Meaning: "put the key back in the keychain with the passphrase"},
 				{Form: "key rm [-f]", Meaning: "delete the keychain item after a prompt"},
@@ -682,9 +701,11 @@ func helpDoc() help.Doc {
 				"attune.yaml for the configuration. add and edit validate before saving.",
 				"Drift against the provider is what plan reports; st never contacts one.",
 				"render writes plaintext copies of the store; delete the directory when done.",
+				"A SAVE is any unique prefix of an id that log prints.",
 			}},
 			{Title: "Options", Rows: []help.Row{
 				{Form: "-t, --store PATH", Meaning: "Store file for this command; init -t also remembers it"},
+				{Form: "-m, --message MSG", Meaning: "Reason recorded with this command's save"},
 				{Form: "-P, --provider NAME", Meaning: "Default provider for specs that omit provider"},
 				{Form: "-S, --subscription ID", Meaning: "Azure subscription for live commands"},
 				{Form: "-g, --resource-group NAME", Meaning: "Azure resource group for live commands"},
@@ -702,6 +723,7 @@ func helpDoc() help.Doc {
 				{Form: "-o, --output DIR", Meaning: "Render into DIR instead of a fresh private temp directory (render)"},
 				{Form: "-a, --all", Meaning: "Render every stored version too, under versions/ (render)"},
 				{Form: "-b, --by FIELD", Meaning: "Sort ls by name (the default) or captured, newest first"},
+				{Form: "-k, --keep KEY=this|other", Meaning: "Side merge keeps for one conflict; repeat for each"},
 			}},
 		},
 	}

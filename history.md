@@ -2,6 +2,39 @@
 
 > One section per release, newest first: what the release added, changed, removed, or deferred in the product, its design, and its code, and why. Governance, toolchain, and release mechanics stay in `CHANGELOG.md` and git. Settled design is in `arch.md`. Search it to learn why a release changed the product.
 
+## v1.19.0
+
+Added:
+- `-m MSG` records a reason with every command that saves the store.
+- `log [NAME]` lists saves newest first with id, time, Mac, user, command, and reason.
+- `diff SAVE [NAME]` shows what one save changed as a unified diff, computed in process.
+- `restore NAME SAVE` returns one spec to its state at a save; the result must validate.
+- `purge NAME` erases a removed spec's stored content after the user types NAME at a terminal.
+- `merge COPY` takes in the saves of a sync conflict copy; `-k KEY=this|other` picks each conflict's side.
+- Opening the store reports how a conflict copy diverged and names `attune merge COPY`.
+
+Changed:
+- attune uses gkit v0.101.0; the first save writes lockbox schema 5.
+- The save log keeps every save instead of the newest 100.
+- `rm` keeps the removed spec's versions, so `restore` can bring it back until `purge`.
+- An unsupported store schema error names `go install github.com/queone/attune/cmd/attune@latest`.
+
+Deferred:
+- Undo of every entry that one save changed, as one command.
+- The `nod` Touch ID approval check; `restore`, `purge`, and `merge` share one approval function for it.
+
+Decisions:
+- `restore` replaces the planned `revert` name, to match `lockbox.Restore` and macfit.
+- `purge` has no flag that skips its prompt, so no unattended process can purge.
+- `merge` saves nothing until each conflict has a side, and never changes or deletes the copy.
+- `diff` uses its own line diff, with no new dependency and no plaintext file on disk.
+- A reason is optional, so scripted `cat | sd | edit` pipelines keep working.
+
+Risks:
+- attune v1.18.x cannot open the store after its first v1.19.0 save; upgrade every Mac first.
+- Conflict copies, backups, APFS snapshots, and iCloud file versions keep purged content.
+- `restore` records a save even when the entry already has that state.
+
 ## v1.18.0
 
 Added:

@@ -112,6 +112,8 @@ func newHarness(t *testing.T) *harness {
 		editor:     func(string) error { return nil },
 		now:        func() time.Time { return testNow },
 	}
+	h.app.user = "tester"
+	h.app.approve = h.app.confirm
 	h.app.checkUpdate = func() (update.Result, error) {
 		h.updateChecks++
 		return h.update, h.updateErr
@@ -420,7 +422,7 @@ func (h *harness) replaceWithOtherMacSave(base []byte) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	if _, err := st.SaveLogged("np11", "edit dns.yaml", testNow); err != nil {
+	if _, err := st.SaveLogged(lockbox.SaveInfo{Host: "np11", Action: "edit dns.yaml", At: testNow}); err != nil {
 		h.t.Fatal(err)
 	}
 	st.Close()

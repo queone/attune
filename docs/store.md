@@ -36,6 +36,10 @@ attune cat attune.yaml                                   # one stored file on st
 attune rename dns/old.yaml dns/new.yaml                  # change a name, keeping the versions
 attune render                                            # browse a plaintext copy in a private temp directory
 attune st                                                # store, key, entries, last save; drift is plan's job
+attune edit app.yaml -m "raise the ttl for the move"     # any command that saves records a reason with -m
+attune log app.yaml                                      # the saves that changed app.yaml, newest first
+attune diff 3f9c2a1b                                     # what one save changed, as a unified diff
+attune restore app.yaml 3f9c2a1b                         # put app.yaml back to how it was at that save
 attune init -t ~/Sync/attune.store                       # another Mac: unlock with the passphrase, remember the path
 ```
 
@@ -45,8 +49,8 @@ it saves a version only when the input validates, and refuses empty or invalid i
 provider is what `plan` reports, so `st` never contacts a provider.
 
 `st` starts with the time of the check (`checked`), so pasted output shows when it was taken, and ends with
-`last save here`, `written by`, and `update` before the drift note. Every command that saves the store adds a row to a short save log inside it, holding
-the newest 100 saves. It also records the save in `$XDG_STATE_HOME/attune/last-save-KEYID` on this Mac, with mode 0600 and
+`last save here`, `written by`, and `update` before the drift note. Every command that saves the store adds a row to the
+save log inside it, which keeps every save; see [History](#history). It also records the save in `$XDG_STATE_HOME/attune/last-save-KEYID` on this Mac, with mode 0600 and
 no spec contents. The record names the command and its own arguments, without `-t`. `last save here` is green `in store`
 while the store still holds that save, and red `lost: COMMAND at TIME` when another Mac's copy has replaced it. That happens
 when iCloud Drive keeps one Mac's copy and silently drops the other's, with no conflict copy. It shows `none` before this
@@ -75,6 +79,42 @@ when a newer release exists and stderr is a terminal, print one line after the h
 `attune: vX.Y.Z available; run go install github.com/queone/attune/cmd/attune@vX.Y.Z`. They print nothing extra otherwise.
 No other command checks, so scripts make no such request, and attune never installs anything.
 
+## History
+
+Each save records its parent save, the Mac, the OS user from `$USER`, the command, an optional reason, and the state of
+every entry it changed. `-m MSG` (or `--message MSG`) gives the reason on `init -N`, `add`, `edit`, `rename`, `rm`,
+`key passphrase`, `restore`, `purge`, and `merge`; any other command refuses it. A SAVE argument is any unique prefix of an
+id that `log` prints, and a NAME is the live entry with that name, or else the most recently removed one.
+
+- `log [NAME]` lists the saves newest first: id, time, Mac, user, command, and reason, with `-` for what a save did not
+  record. With NAME it lists only the saves that changed that entry.
+- `diff SAVE [NAME]` shows what one save changed against the save before it: `added`, `removed`, `renamed OLD -> NEW`, and
+  a unified diff of the content with three lines of context, worked out inside attune, so no plaintext file is written.
+  For the first save that recorded history it prints `history starts at this save` and the names; saves older than that
+  hold no states to compare.
+- `restore NAME SAVE` puts one entry back to how it was at SAVE: its name, its content, or its removal. The result must
+  validate with the rest of the store, the same as `edit`; otherwise nothing is saved. It never contacts a provider, so run
+  `attune plan` to see what the change means in the cloud. Undoing everything one save changed takes one `restore` per
+  entry.
+- `purge NAME` erases the content of every stored version of a removed entry, such as a spec that leaked a secret, and the
+  next save rewrites the store file so no freed page keeps it. It refuses a live entry; run `attune rm NAME` first. It warns
+  that sync conflict copies, backups, APFS local snapshots, and iCloud file versions still hold the content, and that the
+  name and save reasons stay in the store, then asks you to type NAME at a terminal. It has no flag that skips the prompt,
+  and without a terminal it refuses.
+- `merge COPY` takes in the saves a sync conflict copy, such as `attune 2.store`, holds since the newest save it shares
+  with the store. When an entry changed on both copies, or both hold the same name, it lists each conflict with its key
+  and saves nothing; repeat `-k 'KEY=this'` or `-k 'KEY=other'` to pick a side for each. The merged specs must validate,
+  and the merge is one save. attune never changes or deletes COPY: move it aside afterwards, then run `attune plan`. A
+  purge on either copy wins, so purged content never returns through a merge.
+
+Every command that opens the store warns about a conflict copy beside it, and for one that diverged it names the newest
+shared save, how many saves only each copy holds, and `run attune merge COPY`. `restore`, `purge`, and `merge` pass through
+one approval step, where a later Touch ID approval can go; today only `purge` asks.
+
+attune v1.19.0 upgrades the store format on its first save, and earlier releases then refuse the store with
+`unsupported store schema`. Upgrade attune on every Mac before any of them saves. A release that meets a store written by a
+newer format says to run `go install github.com/queone/attune/cmd/attune@latest`.
+
 ## Adding and removing a record
 
 A record's whole life, using a throwaway CNAME. Store it straight from standard input; attune validates it together with
@@ -102,7 +142,8 @@ dig @ns1-01.azure-dns.com scratch.example.com CNAME +short
 
 To take it back out, remove the entry and let DNS pruning do the rest: `attune rm res/dns/example.com/cname_scratch.yaml`,
 after which `attune plan` shows `- delete dnsRecordSet example.com|CNAME|scratch absent from specs` and `attune apply`
-deletes it. `rm` also drops the entry's stored versions; use `edit` when the record should stay and only its content changes.
+deletes it. `rm` keeps the entry's stored versions, so `restore` can bring it back, until `purge` erases them; use `edit`
+when the record should stay and only its content changes.
 
 ## Moving specs from a repository into the store
 

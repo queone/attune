@@ -166,26 +166,36 @@ func parseArgs(args []string, specs []flagSpec) (map[string]string, []string, er
 // splitStoreFlag pulls -t/--store out of a store verb's arguments wherever
 // it appears.
 func splitStoreFlag(args []string) (string, []string, error) {
-	var store string
-	var rest []string
+	vals, rest, err := splitFlag(args, "-t", "--store", "a PATH")
+	if len(vals) == 0 {
+		return "", rest, err
+	}
+	return vals[len(vals)-1], rest, err
+}
+
+// splitFlag pulls every value of one value flag out of args wherever it
+// appears, given as the next argument or after "="; what names the value in
+// the error for a missing one. The values come back in order.
+func splitFlag(args []string, short, long, what string) ([]string, []string, error) {
+	var vals, rest []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		name, inline, hasInline := strings.Cut(arg, "=")
-		if name != "-t" && name != "--store" {
+		if name != short && name != long {
 			rest = append(rest, arg)
 			continue
 		}
 		if hasInline {
-			store = inline
+			vals = append(vals, inline)
 			continue
 		}
 		if i+1 >= len(args) {
-			return "", nil, fmt.Errorf("%s needs a PATH", name)
+			return nil, nil, fmt.Errorf("%s needs %s", name, what)
 		}
-		store = args[i+1]
+		vals = append(vals, args[i+1])
 		i++
 	}
-	return store, rest, nil
+	return vals, rest, nil
 }
 
 // readStoreHeader reads the store file at path and parses its header.
@@ -219,10 +229,15 @@ func (a *app) openStore(path string) (*lockbox.Store, error) {
 	}
 	st, err := lockbox.Load(path, key)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", path, err)
+		return nil, fmt.Errorf("open %s: %w", path, schemaHint(err))
 	}
 	if copies := lockbox.ConflictCopies(path); len(copies) > 0 {
 		a.errorf("warning: sync conflict copies beside the store: %s", strings.Join(copies, ", "))
+		for _, c := range copies {
+			if w := divergenceWarning(st, c, key); w != "" {
+				a.errorf("warning: %s", w)
+			}
+		}
 	}
 	if rec, state, err := st.CheckLastSave(a.lastSaveOf(st)); err == nil && state == lockbox.SaveLost {
 		a.errorf("warning: this Mac's last save (%s at %s) is missing from the store; another Mac's copy replaced it. Run it again.",
@@ -232,6 +247,35 @@ func (a *app) openStore(path string) (*lockbox.Store, error) {
 		a.errorf("warning: attune %s last wrote this store, newer than this %s; run go install %s@%s", v, thisVersion, installPath, v)
 	}
 	return st, nil
+}
+
+// schemaHint adds the upgrade step to an unsupported-schema error, since a
+// newer attune wrote the store.
+func schemaHint(err error) error {
+	if errors.Is(err, lockbox.ErrSchema) {
+		return fmt.Errorf("%w; a newer attune wrote this store: run go install %s@latest", err, installPath)
+	}
+	return err
+}
+
+// divergenceWarning describes how the conflict copy at path split from st,
+// or returns "" when the copy does not open with key or shares no recorded
+// save with the store.
+func divergenceWarning(st *lockbox.Store, path string, key []byte) string {
+	other, err := lockbox.Load(path, key)
+	if err != nil {
+		return ""
+	}
+	defer other.Close()
+	rep, err := lockbox.Divergence(st, other)
+	if err != nil {
+		return ""
+	}
+	if len(rep.OnlyB) == 0 {
+		return fmt.Sprintf("%s holds no save the store lacks; move it aside", path)
+	}
+	return fmt.Sprintf("%s split from the store after save %s: %d save(s) only in the store, %d only in the copy; run attune merge %s",
+		path, shortID(rep.Common.ID), len(rep.OnlyA), len(rep.OnlyB), path)
 }
 
 // lastSaveFile is where this Mac records its last save to the store with keyID.
@@ -258,7 +302,7 @@ func (a *app) save(st *lockbox.Store, action string) error {
 			return err
 		}
 	}
-	r, err := st.SaveLogged(a.host, action, a.now())
+	r, err := st.SaveLogged(lockbox.SaveInfo{Host: a.host, User: a.user, Action: action, Message: a.message, At: a.now()})
 	if err != nil {
 		return err
 	}
@@ -274,6 +318,19 @@ func (a *app) storeCommand(verb string, args []string) int {
 	if err != nil {
 		a.errorf("%s; run `attune help`", err)
 		return 2
+	}
+	messages, rest, err := splitFlag(rest, "-m", "--message", "a MSG")
+	if err != nil {
+		a.errorf("%s; run `attune help`", err)
+		return 2
+	}
+	a.message, a.messageSet = "", len(messages) > 0
+	if a.messageSet {
+		a.message = messages[len(messages)-1]
+		if !slices.Contains(messageVerbs, verb) || (verb == "key" && (len(rest) == 0 || rest[0] != "passphrase")) {
+			a.errorf("%s: -m applies only to a command that saves; run `attune help`", verb)
+			return 2
+		}
 	}
 	ref, err := a.resolveStore(storeFlag)
 	if err != nil {
@@ -301,6 +358,16 @@ func (a *app) storeCommand(verb string, args []string) int {
 		return a.cmdRender(ref, rest)
 	case "key":
 		return a.cmdKey(ref, rest)
+	case "log":
+		return a.cmdLog(ref, rest)
+	case "diff":
+		return a.cmdDiff(ref, rest)
+	case "restore":
+		return a.cmdRestore(ref, rest)
+	case "purge":
+		return a.cmdPurge(ref, rest)
+	case "merge":
+		return a.cmdMerge(ref, rest)
 	}
 	a.errorf("unknown command %q; run `attune help`", verb)
 	return 2
@@ -379,6 +446,10 @@ func (a *app) cmdInit(ref storeRef, args []string) int {
 	}
 	if flags["--new"] == "true" {
 		return a.initNew(ref)
+	}
+	if a.messageSet {
+		a.errorf("init: -m applies only to init -N, which saves; run `attune help`")
+		return 2
 	}
 	return a.initUnlock(ref)
 }
@@ -768,26 +839,7 @@ func (a *app) cmdLs(ref storeRef, args []string) int {
 		}
 		rows = append(rows, []string{captured, it.e.Target})
 	}
-	widths := make([]int, len(rows[0]))
-	for _, r := range rows {
-		for i, c := range r {
-			widths[i] = max(widths[i], len(c))
-		}
-	}
-	for ri, r := range rows {
-		cells := make([]string, len(r))
-		for i, c := range r {
-			cell := c
-			if i < len(r)-1 {
-				cell = fmt.Sprintf("%-*s", widths[i], c)
-			}
-			if ri > 0 {
-				cell = color.Gra4(cell)
-			}
-			cells[i] = cell
-		}
-		fmt.Fprintln(a.stdout, strings.Join(cells, "  "))
-	}
+	printTable(a.stdout, rows)
 	return 0
 }
 
@@ -873,7 +925,7 @@ func (a *app) cmdSt(ref storeRef, args []string) int {
 			grey("login keychain", "present")
 			loaded, lerr := lockbox.Load(ref.path, key)
 			if lerr != nil {
-				opens = "no (" + lerr.Error() + ")"
+				opens = "no (" + schemaHint(lerr).Error() + ")"
 			} else {
 				st = loaded
 				defer st.Close()
