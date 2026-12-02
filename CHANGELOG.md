@@ -3,6 +3,7 @@
 | Version | Summary |
 |---------|---------|
 | Unreleased | |
+| 1.19.1 | attune v1.19.1 documents partial add DIR saves; tests refusals save nothing |
 | 1.19.0 | AC23 attune v1.19.0 adds log, diff, restore, purge, merge; AC24 Govna v0.110.0 |
 | 1.18.2 | AC22 adopt Govna governance files v0.109.0 |
 | 1.18.1 | AC21 adopt Govna governance files v0.108.0 |

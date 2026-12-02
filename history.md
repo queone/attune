@@ -2,6 +2,21 @@
 
 > One section per release, newest first: what the release added, changed, removed, or deferred in the product, its design, and its code, and why. Governance, toolchain, and release mechanics stay in `CHANGELOG.md` and git. Settled design is in `arch.md`. Search it to learn why a release changed the product.
 
+## v1.19.1
+
+Added:
+- A test runs refused commands on a store without history and requires the store file to stay unchanged.
+- A test covers `add DIR` with one invalid file: it saves the valid files and exits 1.
+
+Changed:
+- `docs/store.md` states that `add DIR` saves the files that validate and exits 1 when it refuses any.
+
+Decisions:
+- `add DIR` keeps partial saves, so a re-run after adding one new file picks it up.
+
+Risks:
+- On a schema 2 store, a partly refused `add DIR` still saves, which upgrades the store to schema 5.
+
 ## v1.19.0
 
 Added:

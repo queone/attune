@@ -43,6 +43,9 @@ attune restore app.yaml 3f9c2a1b                         # put app.yaml back to 
 attune init -t ~/Sync/attune.store                       # another Mac: unlock with the passphrase, remember the path
 ```
 
+`add DIR` saves every file that validates and names each one it refused, then exits 1 when any was refused. Re-running it
+after adding one new file picks up that file and refuses the others as already registered.
+
 `edit` reopens the editor when the result would not validate; quit without changing anything to abort. When standard
 input is not a terminal, `edit` reads the new spec from it instead, so `attune cat NAME | sd ... | attune edit NAME` works:
 it saves a version only when the input validates, and refuses empty or invalid input with nothing saved. Drift against the

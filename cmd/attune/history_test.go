@@ -405,6 +405,36 @@ func TestPurgeRefusesWithoutAConfirmedRemovedEntry(t *testing.T) {
 	}
 }
 
+// A refused command on a store whose history has not started writes
+// nothing: no history start and no schema upgrade.
+func TestRefusalsLeaveAStoreWithoutHistoryUnchanged(t *testing.T) {
+	h := newHarness(t)
+	h.useSchema2Store()
+	refusals := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"rm", "nope.yaml"}, "not registered"},
+		{[]string{"rename", "nope.yaml", "other.yaml"}, "not registered"},
+		{[]string{"add", "dns.yaml", h.spec("dns.yaml")}, "already registered"},
+		{[]string{"purge", "dns.yaml"}, "run attune rm dns.yaml first"},
+		{[]string{"restore", "dns.yaml", "zzzz"}, `"zzzz"`},
+	}
+	for _, r := range refusals {
+		if errs := h.mustUnchanged(r.args...); !strings.Contains(errs, r.want) {
+			t.Fatalf("attune %s: %q", strings.Join(r.args, " "), errs)
+		}
+	}
+	h.app.isTerminal = func() bool { return false }
+	h.app.stdin = strings.NewReader("")
+	if errs := h.mustUnchanged("edit", "dns.yaml"); !strings.Contains(errs, "nothing saved") {
+		t.Fatalf("edit with empty input %q", errs)
+	}
+	if bytes.Contains(h.plainImage(h.store), []byte("merged_saves")) {
+		t.Fatal("a refusal upgraded the store to schema 5")
+	}
+}
+
 // conflictCopy copies the harness store beside it the way a sync conflict
 // does, then applies change to the copy as another Mac's save.
 func (h *harness) conflictCopy(change func(st *lockbox.Store)) string {

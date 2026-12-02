@@ -305,6 +305,36 @@ func TestAddValidatesBeforeSaving(t *testing.T) {
 	}
 }
 
+// add DIR saves the files that pass and exits 1 naming each one refused, so
+// re-running it after adding one new file picks up that file.
+func TestAddDirSavesTheFilesThatPassAndExitsOne(t *testing.T) {
+	h := newHarness(t)
+	h.initAndAdd()
+	dir := filepath.Join(h.root, "more")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"broken.yaml": "kind: [unterminated\n",
+		"new.yaml":    dnsWith("300", "fresh"),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := len(h.saves())
+	out, errs := h.mustFail(1, "add", dir)
+	if out != line("added", "new.yaml") || !strings.Contains(errs, "parse broken.yaml") {
+		t.Fatalf("partial add: stdout %q, stderr %q", out, errs)
+	}
+	if got := h.mustRun("cat", "new.yaml"); got != dnsWith("300", "fresh") {
+		t.Fatalf("saved content %q", got)
+	}
+	if saves := h.saves(); len(saves) != count+1 || saves[0].Action != "add "+dir {
+		t.Fatalf("partial add saves %+v", saves[0])
+	}
+}
+
 func TestStShowsStoreState(t *testing.T) {
 	h := newHarness(t)
 	if out, _ := h.mustFail(1, "st"); !strings.Contains(out, "store file: missing") || !strings.Contains(out, "store opens: no") {
