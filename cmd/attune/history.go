@@ -362,10 +362,6 @@ func (a *app) cmdRestore(ref storeRef, args []string) int {
 		a.errorf("restore: %s", err)
 		return 1
 	}
-	if err := a.approve(approval{Action: "restore", Target: name, Save: r.ID}); err != nil {
-		a.errorf("restore: %s", err)
-		return 1
-	}
 	if err := st.Restore(e.ID, r.ID); err != nil {
 		if errors.Is(err, lockbox.ErrExists) {
 			a.errorf("restore: another live entry holds the name %s had at save %s; rename or remove it first; nothing saved", name, shortID(r.ID))
@@ -394,6 +390,10 @@ func (a *app) cmdRestore(ref storeRef, args []string) int {
 				return 1
 			}
 		}
+	}
+	if err := a.approve(approval{Action: "restore", Target: name, Save: r.ID}); err != nil {
+		a.errorf("restore: %s", err)
+		return 1
 	}
 	if err := a.save(st, "restore "+strings.Join(pos, " ")); err != nil {
 		a.errorf("restore: %s", err)
@@ -497,10 +497,6 @@ func (a *app) cmdMerge(ref storeRef, args []string) int {
 		return 1
 	}
 	defer other.Close()
-	if err := a.approve(approval{Action: "merge", Target: copyPath}); err != nil {
-		a.errorf("merge: %s", err)
-		return 1
-	}
 	res, err := st.Merge(other, choices)
 	if errors.Is(err, lockbox.ErrConflicts) {
 		for _, c := range res.Conflicts {
@@ -519,6 +515,10 @@ func (a *app) cmdMerge(ref storeRef, args []string) int {
 	}
 	if err := validateStore(st); err != nil {
 		a.errorf("merge: the merged specs do not validate: %s; nothing saved", err)
+		return 1
+	}
+	if err := a.approve(approval{Action: "merge", Target: copyPath}); err != nil {
+		a.errorf("merge: %s", err)
 		return 1
 	}
 	if err := a.save(st, "merge "+pos[0]); err != nil {

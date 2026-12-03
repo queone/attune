@@ -536,6 +536,107 @@ func TestMergeConflictNeedsAChosenSide(t *testing.T) {
 	}
 }
 
+// A spec name holding @ gets an escaped conflict key, which -k takes back.
+func TestMergeConflictKeyEscapesTheName(t *testing.T) {
+	h := newHarness(t)
+	h.initAndAdd()
+	copyPath := h.conflictCopy(func(st *lockbox.Store) {
+		e, err := st.AddEntry("x@y.yaml", 0o600, "", lockbox.UnknownOwnership)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.AddVersion(e.ID, []byte(dnsWith("300", "alt")), "np11"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	mine := filepath.Join(h.root, "mine.yaml")
+	if err := os.WriteFile(mine, []byte(dnsWith("300", "mine")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("add", "x@y.yaml", mine)
+	key := "target x%40y.yaml@"
+	errs := h.mustUnchanged("merge", copyPath)
+	if !strings.Contains(errs, fmt.Sprintf("conflict %q: x@y.yaml: both copies hold this target and host", key)) || !strings.Contains(errs, "nothing saved") {
+		t.Fatalf("merge with a target conflict %q", errs)
+	}
+	count := len(h.saves())
+	h.mustRun("merge", copyPath, "-k", key+"=this")
+	if len(h.saves()) != count+1 {
+		t.Fatal("merge with the escaped key saved nothing")
+	}
+	if got := h.mustRun("cat", "x@y.yaml"); got != dnsWith("300", "mine") {
+		t.Fatalf("-k %s=this kept %q", key, got)
+	}
+}
+
+// A refused restore or merge, and a merge with nothing to take in, never
+// reach the approval step.
+func TestRefusalsAskForNoApproval(t *testing.T) {
+	var asked []string
+	track := func(h *harness) {
+		h.app.approve = func(req approval) error {
+			asked = append(asked, req.Action)
+			return nil
+		}
+	}
+	refuse := func(h *harness, want string, args ...string) {
+		t.Helper()
+		asked = nil
+		if errs := h.mustUnchanged(args...); !strings.Contains(errs, want) {
+			t.Fatalf("attune %s: %q", strings.Join(args, " "), errs)
+		}
+		if len(asked) != 0 {
+			t.Fatalf("attune %s asked for approval %v", strings.Join(args, " "), asked)
+		}
+	}
+
+	h := newHarness(t)
+	h.initAndAdd()
+	track(h)
+	base := shortID(h.saves()[0].ID)
+	h.mustRun("rename", "dns.yaml", "zones/dns.yaml")
+	other := filepath.Join(h.root, "other.yaml")
+	if err := os.WriteFile(other, []byte(dnsWith("300", "other")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("add", "dns.yaml", other)
+	refuse(h, "another live entry holds the name", "restore", "zones/dns.yaml", base)
+
+	h = newHarness(t)
+	h.initAndAdd()
+	track(h)
+	base = shortID(h.saves()[0].ID)
+	h.pipeEdit("dns.yaml", dnsWith("300", "www2"))
+	h.mustRun("add", "dns2.yaml", h.spec("dns.yaml"))
+	refuse(h, "duplicate resource key", "restore", "dns.yaml", base)
+
+	h = newHarness(t)
+	h.initAndAdd()
+	track(h)
+	copyPath := h.conflictCopy(setContent(h, "dns.yaml", dnsWith("900", "www")))
+	h.pipeEdit("dns.yaml", dnsWith("600", "www"))
+	refuse(h, "pick a side for each conflict", "merge", copyPath)
+
+	h = newHarness(t)
+	h.initAndAdd()
+	track(h)
+	copyPath = h.conflictCopy(setContent(h, "dns.yaml", "kind: nonsense\n"))
+	refuse(h, "do not validate", "merge", copyPath)
+
+	h = newHarness(t)
+	h.initAndAdd()
+	track(h)
+	copyPath = h.conflictCopy(setContent(h, "dns.yaml", dnsWith("900", "www")))
+	h.mustRun("merge", copyPath)
+	asked = nil
+	if out := h.mustRun("merge", copyPath); out != copyPath+" holds no save the store lacks; move it aside\n" {
+		t.Fatalf("second merge %q", out)
+	}
+	if len(asked) != 0 {
+		t.Fatalf("a merge with nothing to take in asked for approval %v", asked)
+	}
+}
+
 func TestMergeRefusesCopiesItCannotTakeIn(t *testing.T) {
 	h := newHarness(t)
 	h.initAndAdd()

@@ -590,6 +590,43 @@ func TestAttuneLastSaveStaysInStoreUnderAnotherMacsLaterSave(t *testing.T) {
 	}
 }
 
+// A Mac whose save reached the store only through attune merge sees that
+// save as in the store, not lost.
+func TestAttuneMergedSaveCountsAsInStore(t *testing.T) {
+	h := newHarness(t)
+	h.initAndAdd()
+	copyPath := h.conflictCopy(setContent(h, "dns.yaml", dnsWith("600", "www")))
+	other := h.loadStore(copyPath)
+	saves, err := other.Saves()
+	other.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := h.app.lastSaveFile(h.keyID())
+	recordCopySave := func() {
+		t.Helper()
+		if err := lockbox.RecordLastSave(record, saves[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recordCopySave()
+	if out, _ := h.mustFail(1, "st"); !strings.Contains(out, "last save here: lost: edit dns.yaml") {
+		t.Fatalf("st before the merge %q", out)
+	}
+	h.mustRun("merge", copyPath)
+	recordCopySave()
+	want := fmt.Sprintf("in store (generation %d, %s)", saves[0].Generation, testNow.Format(time.DateTime))
+	if out, _ := h.mustFail(0, "st"); !strings.Contains(out, "last save here: "+want+"\n") {
+		t.Fatalf("st after the merge %q", out)
+	}
+	if err := os.Rename(copyPath, filepath.Join(h.root, "moved.store")); err != nil {
+		t.Fatal(err)
+	}
+	if _, errs := h.mustFail(0, "ls"); errs != "" {
+		t.Fatalf("ls after the merge warned %q", errs)
+	}
+}
+
 func TestAttuneLastSaveNoneAndUnknown(t *testing.T) {
 	h := newHarness(t)
 	h.mustRun("init", "-N")

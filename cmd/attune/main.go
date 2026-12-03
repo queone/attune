@@ -22,7 +22,7 @@ import (
 
 const (
 	programName    = "attune"
-	programVersion = "1.19.1"
+	programVersion = "1.19.2"
 	modulePath     = "github.com/queone/attune"
 	installPath    = modulePath + "/cmd/attune"
 )
@@ -71,8 +71,8 @@ type app struct {
 	// reports that -m was given.
 	message    string
 	messageSet bool
-	// approve runs before restore, purge, or merge changes the store; a
-	// later Touch ID approval check belongs here.
+	// approve runs once restore, purge, or merge has passed its checks, just
+	// before the change is saved; a later Touch ID approval check belongs here.
 	approve    func(req approval) error
 	kdf        lockbox.KDF
 	goos       string

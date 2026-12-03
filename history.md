@@ -2,6 +2,21 @@
 
 > One section per release, newest first: what the release added, changed, removed, or deferred in the product, its design, and its code, and why. Governance, toolchain, and release mechanics stay in `CHANGELOG.md` and git. Settled design is in `arch.md`. Search it to learn why a release changed the product.
 
+## v1.19.2
+
+Changed:
+- attune pins gkit v0.101.2, up from v0.101.0.
+- A save that `attune merge` took in from a conflict copy now shows as `in store`, not `lost`, on the Mac that made it.
+- A merge conflict key escapes `%` and `@` in the spec name, such as `target x%40y.yaml@`, so each name gets its own key.
+- `restore` and `merge` ask for approval only after their checks pass, just before they save.
+
+Decisions:
+- `purge` keeps its approval order, because it already checks before it asks.
+- The approval order changes now, so a later Touch ID check (`nod`) never prompts for a refused restore or merge.
+
+Risks:
+- A refusal inside `lockbox.Restore` or `lockbox.Merge` is covered by the order, but tests name a representative set.
+
 ## v1.19.1
 
 Added:

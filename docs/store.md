@@ -55,10 +55,11 @@ provider is what `plan` reports, so `st` never contacts a provider.
 `last save here`, `written by`, and `update` before the drift note. Every command that saves the store adds a row to the
 save log inside it, which keeps every save; see [History](#history). It also records the save in `$XDG_STATE_HOME/attune/last-save-KEYID` on this Mac, with mode 0600 and
 no spec contents. The record names the command and its own arguments, without `-t`. `last save here` is green `in store`
-while the store still holds that save, and red `lost: COMMAND at TIME` when another Mac's copy has replaced it. That happens
-when iCloud Drive keeps one Mac's copy and silently drops the other's, with no conflict copy. It shows `none` before this
-Mac first saves, and `unknown` when the save log is too short to tell or the store does not open. A lost save makes `st`
-exit 1. Every other command that opens the store, `plan` and `apply` included, prints
+while the store still holds that save, or after `attune merge` took it in from a conflict copy, and red
+`lost: COMMAND at TIME` when another Mac's copy has replaced it. That happens when iCloud Drive keeps one Mac's copy
+and silently drops the other's, with no conflict copy. It shows `none` before this Mac first saves, and `unknown` when
+the save log is too short to tell or the store does not open. A lost save makes `st` exit 1. Every other command
+that opens the store, `plan` and `apply` included, prints
 `warning: this Mac's last save (COMMAND at TIME) is missing from the store` on stderr and carries on. The warning lasts
 until this Mac saves again, so re-running the named command clears it. After an `add NAME` that read standard input, pipe
 the content in again. `key show`, `key restore`, `key rm`, and `key passphrase` maintain the keychain item exactly as
@@ -112,7 +113,8 @@ id that `log` prints, and a NAME is the live entry with that name, or else the m
 
 Every command that opens the store warns about a conflict copy beside it, and for one that diverged it names the newest
 shared save, how many saves only each copy holds, and `run attune merge COPY`. `restore`, `purge`, and `merge` pass through
-one approval step, where a later Touch ID approval can go; today only `purge` asks.
+one approval step after their checks pass, just before they save, where a later Touch ID approval can go; today only
+`purge` asks. A refused restore or merge, or a merge with nothing to take in, never reaches it.
 
 attune v1.19.0 upgrades the store format on its first save, and earlier releases then refuse the store with
 `unsupported store schema`. Upgrade attune on every Mac before any of them saves. A release that meets a store written by a
