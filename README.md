@@ -20,7 +20,8 @@ Install the latest release:
 go install github.com/queone/attune/cmd/attune@latest
 ```
 
-Or clone this repository and run `./build.sh`, which tests, builds, and installs `attune`.
+Or clone this repository, check out a release tag, and run `./build.sh`, which tests, builds, and installs `attune`. From
+any other commit, or with local changes, the build installs `attune` into a private folder and prints its path.
 
 Then create a store, add the configuration and specs, and validate them offline:
 

@@ -191,6 +191,7 @@ const validateStoreLine = "attune validate: OK (6 specs) content=test\n"
 var storeNames = []string{"app.yaml", "attune.yaml", "dns.yaml", "group.yaml", "resource-group.yaml", "role-assignment.yaml", "role-definition.yaml"}
 
 func TestStoreRoundTripsTheSpecs(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	out := h.mustRun("init", "-N")
 	for _, want := range []string{"store created at " + h.store, "key saved to the login keychain", "store path remembered in " + h.app.pointerFile()} {
@@ -240,6 +241,7 @@ func TestStoreRoundTripsTheSpecs(t *testing.T) {
 	}
 }
 
+//gavel:serial changes the working folder
 func TestValidateReadsOnlyTheStore(t *testing.T) {
 	h := newHarness(t)
 	h.initAndAdd()
@@ -269,6 +271,7 @@ func TestValidateReadsOnlyTheStore(t *testing.T) {
 }
 
 func TestAddValidatesBeforeSaving(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	broken := filepath.Join(h.root, "broken.yaml")
@@ -308,6 +311,7 @@ func TestAddValidatesBeforeSaving(t *testing.T) {
 // add DIR saves the files that pass and exits 1 naming each one refused, so
 // re-running it after adding one new file picks up that file.
 func TestAddDirSavesTheFilesThatPassAndExitsOne(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	dir := filepath.Join(h.root, "more")
@@ -336,6 +340,7 @@ func TestAddDirSavesTheFilesThatPassAndExitsOne(t *testing.T) {
 }
 
 func TestStShowsStoreState(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	if out, _ := h.mustFail(1, "st"); !strings.Contains(out, "store file: missing") || !strings.Contains(out, "store opens: no") {
 		t.Fatalf("st before init %q", out)
@@ -356,6 +361,7 @@ func TestStShowsStoreState(t *testing.T) {
 }
 
 func TestEveryCommandIsMacOSOnly(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	h.app.goos = "linux"
@@ -373,6 +379,7 @@ func TestEveryCommandIsMacOSOnly(t *testing.T) {
 }
 
 func TestUnlockOnAnotherMac(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	h.app.keys = &lockbox.MemoryKeyStore{}
@@ -467,6 +474,7 @@ func lostWarning(rec lockbox.LastSave) string {
 }
 
 func TestEveryAttuneSaveRecordsTheCommand(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.mustRun("init", "-N")
 	check := func(want string) {
@@ -510,6 +518,7 @@ func TestEveryAttuneSaveRecordsTheCommand(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestAttuneLostSaveIsReportedUntilThisMacSavesAgain(t *testing.T) {
 	h := newHarness(t)
 	h.initAndAdd()
@@ -564,6 +573,7 @@ func TestAttuneLostSaveIsReportedUntilThisMacSavesAgain(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestAttuneLastSaveStaysInStoreUnderAnotherMacsLaterSave(t *testing.T) {
 	h := newHarness(t)
 	h.initAndAdd()
@@ -593,6 +603,7 @@ func TestAttuneLastSaveStaysInStoreUnderAnotherMacsLaterSave(t *testing.T) {
 // A Mac whose save reached the store only through attune merge sees that
 // save as in the store, not lost.
 func TestAttuneMergedSaveCountsAsInStore(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	copyPath := h.conflictCopy(setContent(h, "dns.yaml", dnsWith("600", "www")))
@@ -628,6 +639,7 @@ func TestAttuneMergedSaveCountsAsInStore(t *testing.T) {
 }
 
 func TestAttuneLastSaveNoneAndUnknown(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.mustRun("init", "-N")
 	keyID := h.keyID()
@@ -651,6 +663,7 @@ func TestAttuneLastSaveNoneAndUnknown(t *testing.T) {
 }
 
 func TestAttuneStStartsWithTheCheckTime(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	out, _ := h.mustFail(1, "st")
 	if first, _, _ := strings.Cut(out, "\n"); first != "checked: 2026-09-23 17:55:02" {
@@ -663,6 +676,7 @@ func TestAttuneStStartsWithTheCheckTime(t *testing.T) {
 // default, with no flag involved. edit saves through the same
 // validateEntry call.
 func TestAddRejectsAnUnknownProviderAtSaveTime(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	bad := filepath.Join(h.root, "bad.yaml")
@@ -732,6 +746,8 @@ func (h *harness) writerVersion() string {
 // TestStShowsUpdateStatus — AT1: st prints every update form, the newer
 // release in yellow with the exact install command, without changing its
 // exit code.
+//
+//gavel:serial changes gkit's global color switch
 func TestStShowsUpdateStatus(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -773,6 +789,8 @@ func TestStShowsUpdateStatus(t *testing.T) {
 // TestSaveRecordsWriterVersionWithoutLoweringIt — AT2: init and every save
 // record the running version, a save never lowers a newer recorded one, and
 // st shows the version, none recorded, or the yellow newer form.
+//
+//gavel:serial changes gkit's global color switch
 func TestSaveRecordsWriterVersionWithoutLoweringIt(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -823,6 +841,7 @@ func TestSaveRecordsWriterVersionWithoutLoweringIt(t *testing.T) {
 // store a newer attune wrote warns on stderr and still succeeds; an equal
 // recorded version prints nothing.
 func TestOlderAttuneWarnsOnOpen(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	if code, _, errs := h.run("ls"); code != 0 || errs != "" {
@@ -839,6 +858,8 @@ func TestOlderAttuneWarnsOnOpen(t *testing.T) {
 // TestHelpShowsNoticeOnlyWhenNewer: bare attune and -h print the help
 // unchanged on stdout and, when a newer release exists and stderr is a
 // terminal, one notice on stderr; otherwise nothing and no check.
+//
+//gavel:serial changes gkit's global color switch
 func TestHelpShowsNoticeOnlyWhenNewer(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -872,6 +893,8 @@ func TestHelpShowsNoticeOnlyWhenNewer(t *testing.T) {
 
 // TestOnlyStChecksForUpdates — AT4 and AT5: no command but st calls the
 // version check, and st ends by pointing at plan for every provider.
+//
+//gavel:serial changes gkit's global color switch
 func TestOnlyStChecksForUpdates(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()

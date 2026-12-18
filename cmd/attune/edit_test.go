@@ -31,6 +31,7 @@ func scriptedEditor(t *testing.T, dir *string, rewrites ...func(current string) 
 }
 
 func TestEditSavesAValidatedVersion(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	var dir string
@@ -62,6 +63,7 @@ func TestEditSavesAValidatedVersion(t *testing.T) {
 }
 
 func TestEditReopensOnInvalidAndAbortsOnUnchanged(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	var dir string
@@ -109,6 +111,7 @@ func TestEditReopensOnInvalidAndAbortsOnUnchanged(t *testing.T) {
 // identical content as unchanged, and refuses empty or invalid input with
 // nothing saved.
 func TestEditReadsPipedStdin(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	h.app.editor = func(string) error {

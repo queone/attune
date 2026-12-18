@@ -141,6 +141,7 @@ func (h *harness) mustUnchanged(args ...string) string {
 }
 
 func TestEverySavingCommandRecordsMessageAndUser(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	check := func(action, message string) {
 		t.Helper()
@@ -174,6 +175,7 @@ func TestEverySavingCommandRecordsMessageAndUser(t *testing.T) {
 }
 
 func TestMessageIsRefusedByCommandsThatDoNotSave(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	for _, args := range [][]string{
@@ -189,6 +191,7 @@ func TestMessageIsRefusedByCommandsThatDoNotSave(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestLogListsSavesNewestFirst(t *testing.T) {
 	defer color.SetEnabled(false)()
 	h := newHarness(t)
@@ -214,6 +217,7 @@ func TestLogListsSavesNewestFirst(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestDiffShowsWhatOneSaveChanged(t *testing.T) {
 	defer color.SetEnabled(false)()
 	h := newHarness(t)
@@ -256,6 +260,7 @@ func TestDiffShowsWhatOneSaveChanged(t *testing.T) {
 }
 
 func TestDiffStartsAtTheRecordedHistory(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.mustRun("init", "-N")
 	if out := h.mustRun("diff", shortID(h.saves()[0].ID)); out != "history starts at this save\n" {
@@ -277,6 +282,7 @@ func TestDiffStartsAtTheRecordedHistory(t *testing.T) {
 }
 
 func TestRestorePutsASpecBackToASave(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	base := shortID(h.saves()[0].ID)
@@ -296,6 +302,7 @@ func TestRestorePutsASpecBackToASave(t *testing.T) {
 }
 
 func TestRestoreBringsBackRemovedAndRenamedSpecs(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	base := shortID(h.saves()[0].ID)
@@ -314,6 +321,7 @@ func TestRestoreBringsBackRemovedAndRenamedSpecs(t *testing.T) {
 }
 
 func TestRestoreRefusesInvalidOrPurgedContent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	base := shortID(h.saves()[0].ID)
@@ -331,6 +339,7 @@ func TestRestoreRefusesInvalidOrPurgedContent(t *testing.T) {
 }
 
 func TestSavePrefixMustMatchOneSave(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	if errs := h.mustUnchanged("restore", "dns.yaml", "zzzz"); !strings.Contains(errs, `"zzzz"`) {
@@ -355,6 +364,7 @@ func TestSavePrefixMustMatchOneSave(t *testing.T) {
 }
 
 func TestPurgeErasesARemovedSpecsContent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	marker := "leakedsecret4711"
@@ -389,6 +399,7 @@ func TestPurgeErasesARemovedSpecsContent(t *testing.T) {
 }
 
 func TestPurgeRefusesWithoutAConfirmedRemovedEntry(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	if errs := h.mustUnchanged("purge", "dns.yaml"); !strings.Contains(errs, "run attune rm dns.yaml first") {
@@ -408,6 +419,7 @@ func TestPurgeRefusesWithoutAConfirmedRemovedEntry(t *testing.T) {
 // A refused command on a store whose history has not started writes
 // nothing: no history start and no schema upgrade.
 func TestRefusalsLeaveAStoreWithoutHistoryUnchanged(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.useSchema2Store()
 	refusals := []struct {
@@ -473,6 +485,7 @@ func setContent(h *harness, name, content string) func(st *lockbox.Store) {
 }
 
 func TestApprovalGuardsRestorePurgeAndMerge(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	base := shortID(h.saves()[0].ID)
@@ -494,6 +507,7 @@ func TestApprovalGuardsRestorePurgeAndMerge(t *testing.T) {
 }
 
 func TestMergeTakesInACopysChange(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	copyPath := h.conflictCopy(setContent(h, "dns.yaml", dnsWith("900", "www")))
@@ -517,6 +531,7 @@ func TestMergeTakesInACopysChange(t *testing.T) {
 }
 
 func TestMergeConflictNeedsAChosenSide(t *testing.T) {
+	t.Parallel()
 	for side, want := range map[string]string{"other": dnsWith("900", "www"), "this": dnsWith("600", "www")} {
 		t.Run(side, func(t *testing.T) {
 			h := newHarness(t)
@@ -538,6 +553,7 @@ func TestMergeConflictNeedsAChosenSide(t *testing.T) {
 
 // A spec name holding @ gets an escaped conflict key, which -k takes back.
 func TestMergeConflictKeyEscapesTheName(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	copyPath := h.conflictCopy(func(st *lockbox.Store) {
@@ -572,6 +588,7 @@ func TestMergeConflictKeyEscapesTheName(t *testing.T) {
 // A refused restore or merge, and a merge with nothing to take in, never
 // reach the approval step.
 func TestRefusalsAskForNoApproval(t *testing.T) {
+	t.Parallel()
 	var asked []string
 	track := func(h *harness) {
 		h.app.approve = func(req approval) error {
@@ -638,6 +655,7 @@ func TestRefusalsAskForNoApproval(t *testing.T) {
 }
 
 func TestMergeRefusesCopiesItCannotTakeIn(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	unrelated := filepath.Join(h.root, "unrelated.store")
@@ -666,6 +684,7 @@ func TestMergeRefusesCopiesItCannotTakeIn(t *testing.T) {
 }
 
 func TestOpeningTheStoreReportsADivergedCopy(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	copyPath := h.conflictCopy(setContent(h, "dns.yaml", dnsWith("900", "www")))
@@ -675,6 +694,7 @@ func TestOpeningTheStoreReportsADivergedCopy(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestASchema2StoreUpgradesOnItsNextSave(t *testing.T) {
 	defer color.SetEnabled(false)()
 	h := newHarness(t)
@@ -696,6 +716,7 @@ func TestASchema2StoreUpgradesOnItsNextSave(t *testing.T) {
 }
 
 func TestANewerSchemaNamesTheUpgradeStep(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	key := h.storeKey(h.store)

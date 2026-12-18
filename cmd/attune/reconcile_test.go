@@ -136,6 +136,7 @@ func (p *fakeProvider) GetApp(tenant, name string) (*AppRegistration, error) {
 }
 
 func TestApexProviderRecordsAreProtected(t *testing.T) {
+	t.Parallel()
 	item := DnsRecord{Zone: "example.com", RecordType: "NS", Name: "@", TTL: 60, Values: []string{"ns.example.com"}}
 	if !dnsProtected(item) {
 		t.Errorf("expected apex NS record to be protected")
@@ -145,6 +146,7 @@ func TestApexProviderRecordsAreProtected(t *testing.T) {
 // TestDNSPruneNeverDeletesApexSOAOrNS exercises dnsProtected through the
 // full Plan path, not just the pure predicate — AT14.
 func TestDNSPruneNeverDeletesApexSOAOrNS(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{
 		dns: []DnsRecord{
 			{Zone: "example.com", RecordType: "SOA", Name: "@", TTL: 3600, Values: []string{"ns1.example.com admin.example.com 1 3600 600 86400 60"}},
@@ -169,6 +171,7 @@ func TestDNSPruneNeverDeletesApexSOAOrNS(t *testing.T) {
 }
 
 func TestPruneRetainsAllDesiredAssignmentsAtSharedScope(t *testing.T) {
+	t.Parallel()
 	scope := Scope{Subscription: "00000000-0000-0000-0000-000000000001"}
 	scopeID, err := scope.ArmID("")
 	if err != nil {
@@ -198,6 +201,7 @@ func TestPruneRetainsAllDesiredAssignmentsAtSharedScope(t *testing.T) {
 // TestPlansEveryKindInLegacyCompatibleOrder pins the fixed per-kind
 // processing order — AT7.
 func TestPlansEveryKindInLegacyCompatibleOrder(t *testing.T) {
+	t.Parallel()
 	subscription := "00000000-0000-0000-0000-000000000001"
 	bundle := &Bundle{
 		ResourceGroups: []ResourceGroup{{Name: "resources", Location: "eastus"}},
@@ -228,6 +232,7 @@ func TestPlansEveryKindInLegacyCompatibleOrder(t *testing.T) {
 }
 
 func TestIdentityAndResourceGroupPruningRespectsPolicy(t *testing.T) {
+	t.Parallel()
 	bundle := &Bundle{
 		Groups:         []SecurityGroup{{Name: "wanted-group"}},
 		Apps:           []AppRegistration{{Name: "wanted-app"}},
@@ -278,6 +283,7 @@ func TestIdentityAndResourceGroupPruningRespectsPolicy(t *testing.T) {
 }
 
 func TestRoleDefinitionScopeComparisonDetectsOnlyRealDrift(t *testing.T) {
+	t.Parallel()
 	subscription := "00000000-0000-0000-0000-000000000001"
 	resourceScope := Scope{Subscription: subscription, ResourceGroup: "resources"}
 	desired := RoleDefinition{
@@ -318,6 +324,7 @@ func TestRoleDefinitionScopeComparisonDetectsOnlyRealDrift(t *testing.T) {
 }
 
 func TestResourceGroupUpdatesMergeDeclaredTagsOnlyWhenNeeded(t *testing.T) {
+	t.Parallel()
 	bundle := &Bundle{ResourceGroups: []ResourceGroup{{Name: "resources", Location: "eastus", Tags: map[string]string{"managed": "new"}}}}
 	provider := &fakeProvider{resourceGroups: []ResourceGroup{{Name: "resources", Location: "eastus", Tags: map[string]string{"managed": "old", "preserved": "live"}}}}
 	changes, err := Plan(provider, bundle, &Options{})
@@ -354,6 +361,7 @@ func (p *applyFailProvider) PutGroup(SecurityGroup) (string, error) {
 }
 
 func TestApplyReportsEachSuccessfulChangeInOrder(t *testing.T) {
+	t.Parallel()
 	changes := []Change{
 		{Kind: "dnsRecordSet", Action: ActionCreate, Key: "a", Target: Target{Kind: TargetDns}},
 		{Kind: "dnsRecordSet", Action: ActionUpdate, Key: "b", Target: Target{Kind: TargetDns}},
@@ -372,6 +380,7 @@ func TestApplyReportsEachSuccessfulChangeInOrder(t *testing.T) {
 }
 
 func TestApplyMidRunFailureReportsOnlyAppliedChanges(t *testing.T) {
+	t.Parallel()
 	changes := []Change{
 		{Kind: "dnsRecordSet", Action: ActionCreate, Key: "a", Target: Target{Kind: TargetDns}},
 		{Kind: "securityGroup", Action: ActionCreate, Key: "b", Target: Target{Kind: TargetGroup, Group: SecurityGroup{Name: "g"}}},
@@ -388,6 +397,7 @@ func TestApplyMidRunFailureReportsOnlyAppliedChanges(t *testing.T) {
 }
 
 func TestPlanMissingZonePlansZoneCreateBeforeItsRecords(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{zones: []string{"exists.com"}}
 	bundle := &Bundle{Dns: []DnsRecord{
 		{Zone: "new.com", RecordType: "A", Name: "www", TTL: 300, Values: []string{"192.0.2.1"}},
@@ -417,6 +427,7 @@ func TestPlanMissingZonePlansZoneCreateBeforeItsRecords(t *testing.T) {
 }
 
 func TestApplyCreatesOnlyPlannedMissingZones(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{}
 	changes := []Change{
 		{Kind: "dnsZone", Action: ActionCreate, Key: "dnsZone|new.com", Target: Target{Kind: TargetZone, Zone: "new.com"}},
@@ -442,6 +453,7 @@ func TestApplyCreatesOnlyPlannedMissingZones(t *testing.T) {
 }
 
 func TestResourceGroupUpdateCarriesFieldDiffs(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{resourceGroups: []ResourceGroup{{
 		Name: "rg", Location: "eastus", Tags: map[string]string{"config_version": "0.13.0"},
 	}}}
@@ -462,6 +474,7 @@ func TestResourceGroupUpdateCarriesFieldDiffs(t *testing.T) {
 }
 
 func TestLocationFormattingAloneIsNotDrift(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{resourceGroups: []ResourceGroup{{Name: "rg", Location: "eastus"}}}
 	sameRegion := &Bundle{ResourceGroups: []ResourceGroup{{Name: "rg", Location: "East US"}}}
 	changes, err := Plan(provider, sameRegion, &Options{})
@@ -486,6 +499,7 @@ func TestLocationFormattingAloneIsNotDrift(t *testing.T) {
 }
 
 func TestDnsUpdateCarriesFieldDiffs(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{dns: []DnsRecord{
 		{Zone: "example.com", RecordType: "A", Name: "www", TTL: 300, Values: []string{"192.0.2.1"}},
 	}}
@@ -509,6 +523,7 @@ func TestDnsUpdateCarriesFieldDiffs(t *testing.T) {
 }
 
 func TestGroupUpdateCarriesAddedAndRemovedMembers(t *testing.T) {
+	t.Parallel()
 	provider := &fakeProvider{groups: []SecurityGroup{{Name: "eng", Members: []string{"alice", "bob"}}}}
 	bundle := &Bundle{Groups: []SecurityGroup{{Name: "eng", Members: []string{"alice", "carol"}}}}
 	changes, err := Plan(provider, bundle, &Options{})
@@ -531,6 +546,7 @@ func TestGroupUpdateCarriesAddedAndRemovedMembers(t *testing.T) {
 // kind when handed a bundle the provider's capabilities cannot hold, and
 // still plans the kinds it can.
 func TestPlanRejectsKindTheProviderLacks(t *testing.T) {
+	t.Parallel()
 	provider := &dnsOnlyProvider{}
 	bundle := &Bundle{Groups: []SecurityGroup{{Name: "eng"}}}
 	_, err := Plan(provider, bundle, &Options{Provider: "dnsonly"})
@@ -551,6 +567,7 @@ func TestPlanRejectsKindTheProviderLacks(t *testing.T) {
 // TestHostKindsNeedTheirCapabilities — a provider without compute, network,
 // storage, or IAM role capabilities fails by kind and never reaches apply.
 func TestHostKindsNeedTheirCapabilities(t *testing.T) {
+	t.Parallel()
 	provider := &dnsOnlyProvider{}
 	for kind, bundle := range map[string]*Bundle{
 		"iamRole":       {IamRoles: []IamRole{{Name: "r"}}},
@@ -571,6 +588,7 @@ func TestHostKindsNeedTheirCapabilities(t *testing.T) {
 }
 
 func TestMonitoringKindsNeedTheirCapability(t *testing.T) {
+	t.Parallel()
 	provider := &dnsOnlyProvider{}
 	for kind, bundle := range map[string]*Bundle{
 		"budget":      {Budgets: []Budget{{Name: "b"}}},
@@ -589,6 +607,7 @@ func TestMonitoringKindsNeedTheirCapability(t *testing.T) {
 //
 //go:fix inline
 func TestAppRegistrationSignInFieldsPlanOnlyWhenSet(t *testing.T) {
+	t.Parallel()
 	live := AppRegistration{Name: "site", SignInAudience: "AzureADMultipleOrgs", RedirectURIs: []string{"https://b/", "https://a/"}, IDTokenIssuance: new(true), Secrets: []Secret{{Name: "old", KeyID: "k1"}}}
 	provider := &fakeProvider{apps: []AppRegistration{live}}
 
@@ -627,6 +646,8 @@ func TestAppRegistrationSignInFieldsPlanOnlyWhenSet(t *testing.T) {
 // one plans a rotation that removes the old key, an unlisted one deletes
 // only with secrets set and identity pruning on, and no plan line or diff
 // carries a secret value.
+//
+//gavel:serial replaces the package clock now
 func TestAppRegistrationSecretsPlanCreateRotateAndDelete(t *testing.T) {
 	restore := now
 	now = func() time.Time { return time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC) }
@@ -718,6 +739,7 @@ func TestAppRegistrationSecretsPlanCreateRotateAndDelete(t *testing.T) {
 // another tenant is looked up and keyed there, and identity pruning lists
 // each named tenant as well as the signed-in one.
 func TestAppRegistrationTenantKeysAndPrunesPerTenant(t *testing.T) {
+	t.Parallel()
 	other := "22222222-2222-2222-2222-222222222222"
 	bundle := &Bundle{Apps: []AppRegistration{{Name: "consumer", Tenant: other}, {Name: "home"}}}
 	provider := &fakeProvider{apps: []AppRegistration{{Name: "home"}}, appNames: []string{"home", "consumer", "stale"}}
@@ -781,6 +803,8 @@ func deliveredSecret(name, target string) Secret {
 // secret plans a create naming the target, an existing one whose target is
 // missing plans a rotation, one whose target exists plans nothing, and no
 // line or diff carries a value.
+//
+//gavel:serial replaces the package clock now
 func TestDeliveredSecretPlansOnTargetPresence(t *testing.T) {
 	restore := now
 	now = func() time.Time { return time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC) }
@@ -839,6 +863,7 @@ func TestDeliveredSecretPlansOnTargetPresence(t *testing.T) {
 // the target without the value; a failed delivery removes only the new
 // credential and returns the rollback error.
 func TestDeliveredSecretAppliesAndRollsBack(t *testing.T) {
+	t.Parallel()
 	secret := deliveredSecret("host", "/app/host")
 	rotation := []Change{{Kind: "appRegistration", Action: ActionUpdate, Key: "appRegistration|site secret host", Summary: "rotate: expired",
 		Target: Target{Kind: TargetAppSecret, App: AppRegistration{Name: "site"}, Secret: secret, Stale: []string{"k-old"}}}}
@@ -927,6 +952,7 @@ func appliedSummaries(t *testing.T, provider LiveProvider, changes []Change) []s
 // each kind with a provider id reports that id as its summary, and the
 // applied line renders it after the key.
 func TestCreatedLinesShowTheProviderID(t *testing.T) {
+	t.Parallel()
 	host := &fakeHost{newID: "id-new"}
 	changes := []Change{
 		{Kind: "iamRole", Action: ActionCreate, Key: "iamRole|web", Summary: "missing", Target: Target{Kind: TargetIamRole, IamRole: IamRole{Name: "web"}}},
@@ -952,6 +978,7 @@ func TestCreatedLinesShowTheProviderID(t *testing.T) {
 // reports its allocation id before its public address, and a re-attached
 // one reports the address alone.
 func TestCreatedAddressShowsAllocationAndAddress(t *testing.T) {
+	t.Parallel()
 	host := &fakeHost{newAllocation: "eipalloc-0new", newIP: "203.0.113.10"}
 	changes := []Change{
 		{Kind: "staticAddress", Action: ActionCreate, Key: "staticAddress|web", Summary: "missing", Target: Target{Kind: TargetAddress, Address: StaticAddress{Name: "web", Instance: "web"}}},
@@ -971,6 +998,7 @@ func TestCreatedAddressShowsAllocationAndAddress(t *testing.T) {
 // summary even when the call reports an id, and a create whose call
 // reports no id keeps "missing".
 func TestUpdatesAndEmptyIDsKeepTheirSummary(t *testing.T) {
+	t.Parallel()
 	targets := []Target{
 		{Kind: TargetIamRole, IamRole: IamRole{Name: "web"}},
 		{Kind: TargetFirewall, Firewall: Firewall{Name: "web"}},
@@ -1005,6 +1033,7 @@ func (h *fakeHost) ListAddresses() ([]StaticAddress, error) {
 // shared outputs, and a record on another provider that matches it plans
 // no change, without that provider listing any address.
 func TestReferenceResolvesFromAnotherProvidersLiveState(t *testing.T) {
+	t.Parallel()
 	bundle := &Bundle{
 		Addresses: []StaticAddress{{Provider: "zeta", Name: "web", Instance: "web"}},
 		Dns:       []DnsRecord{{Provider: "alpha", Zone: "example.com", RecordType: "A", Name: "@", TTL: 300, Values: []string{"${staticAddress:web:publicIp}"}}},

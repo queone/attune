@@ -6,6 +6,7 @@ import (
 )
 
 func TestKeyLifecycle(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.mustRun("init", "-N")
 	out := h.mustRun("key", "show")

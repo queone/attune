@@ -23,6 +23,7 @@ func registerDNSOnlyProvider(t *testing.T) {
 	})
 }
 
+//gavel:serial changes the provider registry
 func TestLookupProviderListsRegisteredNames(t *testing.T) {
 	spec, err := LookupProvider("azure")
 	if err != nil || spec.Name != "azure" {
@@ -40,6 +41,7 @@ func TestLookupProviderListsRegisteredNames(t *testing.T) {
 }
 
 func TestAzureRegistersEveryKindAndItsConfigBlock(t *testing.T) {
+	t.Parallel()
 	spec, err := LookupProvider("azure")
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +72,7 @@ func TestAzureRegistersEveryKindAndItsConfigBlock(t *testing.T) {
 	}
 }
 
+//gavel:serial changes the provider registry
 func TestRegistryResetRestoresAzureOnly(t *testing.T) {
 	t.Run("registers a test provider", func(t *testing.T) {
 		registerDNSOnlyProvider(t)
@@ -91,6 +94,7 @@ func TestRegistryResetRestoresAzureOnly(t *testing.T) {
 // TestAwsRejectsIdentityKinds — aws registers DNS and the host kinds, so an
 // identity kind under it fails offline.
 func TestAwsRejectsIdentityKinds(t *testing.T) {
+	t.Parallel()
 	if err := checkKindSupport("aws", "dnsRecordSet"); err != nil {
 		t.Errorf("checkKindSupport(aws, dnsRecordSet) = %v", err)
 	}

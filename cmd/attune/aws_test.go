@@ -100,6 +100,7 @@ func exampleDNSBundle() *Bundle {
 // through STS, Describe renders them with the configured or default region
 // and profile, and the config block rejects unknown keys by name.
 func TestAwsGroundingAndDescribe(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{"sts get-caller-identity": {{out: awsIdentityJSON}}})
 	account, err := provider.Ground()
 	if err != nil {
@@ -136,6 +137,7 @@ func TestAwsGroundingAndDescribe(t *testing.T) {
 // creates the zone ahead of the records and Apply drives Route 53 in that
 // order with the apex and TXT value mapped.
 func TestAwsCreatesZoneThenUpsertsRecords(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"route53 list-hosted-zones-by-name":   {{out: awsNoZoneJSON}},
 		"route53 create-hosted-zone":          {{out: awsCreateZone}},
@@ -194,6 +196,7 @@ func TestAwsCreatesZoneThenUpsertsRecords(t *testing.T) {
 // the live record, and the apex SOA and NS are never deleted. Alias record
 // sets are invisible, and the wildcard escape is restored.
 func TestAwsPlansAgainstRecordedZone(t *testing.T) {
+	t.Parallel()
 	recorded := func() map[string][]fakeAwsResult {
 		return map[string][]fakeAwsResult{
 			"route53 list-hosted-zones-by-name":   {{out: awsZoneListJSON}},
@@ -255,6 +258,7 @@ func TestAwsPlansAgainstRecordedZone(t *testing.T) {
 // refused by name before the CLI runs, and a failing call is reduced to its
 // command and exit status with no process output.
 func TestAwsRunnerRefusesAndRedacts(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"route53 list-hosted-zones-by-name": {{out: "AccessDenied: arn:aws:iam::111111111111:user/example is not authorized", exit: 254}},
 	})
@@ -272,6 +276,7 @@ func TestAwsRunnerRefusesAndRedacts(t *testing.T) {
 }
 
 func TestAwsNameAndValueMapping(t *testing.T) {
+	t.Parallel()
 	cases := map[[2]string]string{{"@", "example.com"}: "example.com.", {"www", "example.com"}: "www.example.com.", {"", "example.com"}: "example.com."}
 	for in, want := range cases {
 		if got := absoluteName(in[0], in[1]); got != want {
@@ -378,6 +383,7 @@ func changeKeys(changes []Change) []string {
 // order, with the instance profile, the resolved image, and the address
 // shown in the applied line.
 func TestAwsCreatesHostInDependencyOrder(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"resourcegroupstaggingapi get-resources": {{out: awsEmptyTaggingJSON}},
 		"iam list-roles":                         {{out: `{"Roles":[]}`}},
@@ -462,6 +468,7 @@ func TestAwsCreatesHostInDependencyOrder(t *testing.T) {
 // a missing rule and a changed tag plan exactly two updates with diffs that
 // name them.
 func TestAwsPlansAgainstRecordedHost(t *testing.T) {
+	t.Parallel()
 	provider, _ := newAwsFake(awsFullAccount(awsSecurityGroupJSON, awsInstanceJSON("ami-0example", "example")))
 	changes, err := Plan(provider, awsHostBundle(), &Options{Provider: "aws", PruneHosts: true})
 	if err != nil || len(changes) != 0 {
@@ -486,6 +493,7 @@ func TestAwsPlansAgainstRecordedHost(t *testing.T) {
 // TestAwsMetadataOptionsOmitUnmanagedHopLimit — AT3: a launch sends the hop
 // limit only when the spec sets it.
 func TestAwsMetadataOptionsOmitUnmanagedHopLimit(t *testing.T) {
+	t.Parallel()
 	if got, want := metadataOptionsJSON(true, 0), `{"HttpTokens":"required","HttpEndpoint":"enabled"}`; got != want {
 		t.Errorf("unset hop limit = %s, want %s", got, want)
 	}
@@ -499,6 +507,7 @@ func TestAwsMetadataOptionsOmitUnmanagedHopLimit(t *testing.T) {
 // and apply sets it in place with one metadata call; an unset or matching
 // hop limit plans nothing.
 func TestAwsManagesMetadataHopLimit(t *testing.T) {
+	t.Parallel()
 	live := func(hopLimit string) string {
 		return strings.Replace(awsInstanceJSON("ami-0example", "example"), `"MetadataOptions":{"HttpTokens":"required"}`,
 			`"MetadataOptions":{"HttpTokens":"required","HttpPutResponseHopLimit":`+hopLimit+`}`, 1)
@@ -553,6 +562,7 @@ func TestAwsManagesMetadataHopLimit(t *testing.T) {
 // reads the live security group as its firewall name, so a matching
 // account plans nothing.
 func TestAwsInstanceOnlyPlanNamesTheFirewall(t *testing.T) {
+	t.Parallel()
 	provider, _ := newAwsFake(awsFullAccount(awsSecurityGroupJSON, awsInstanceJSON("ami-0example", "example")))
 	changes, err := Plan(provider, awsHostBundle(), &Options{Provider: "aws", Kind: "instance"})
 	if err != nil || len(changes) != 0 {
@@ -568,6 +578,7 @@ func TestAwsInstanceOnlyPlanNamesTheFirewall(t *testing.T) {
 // plans a replace naming the field, and Apply refuses it before any
 // mutation.
 func TestAwsReplaceIsPlannedAndRefused(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsFullAccount(awsSecurityGroupJSON, awsInstanceJSON("ami-0old", "example")))
 	bundle := awsHostBundle()
 	bundle.Instances[0].Image = "ami-0example"
@@ -597,6 +608,7 @@ func TestAwsReplaceIsPlannedAndRefused(t *testing.T) {
 // role last, the address detached before release and release before
 // termination.
 func TestAwsPrunesHostsInReverseOrder(t *testing.T) {
+	t.Parallel()
 	other := awsHostBundle()
 	other.IamRoles[0].Name, other.Buckets[0].Name, other.Firewalls[0].Name = "other", "other-backups", "other"
 	other.Instances[0].Name, other.Instances[0].Role, other.Instances[0].Firewall = "other", "other", "other"
@@ -646,6 +658,7 @@ func TestAwsPrunesHostsInReverseOrder(t *testing.T) {
 // TestAwsHostAllowlistStillRefusesOthers — AT6: the grown allowlist still
 // refuses a pair outside it.
 func TestAwsHostAllowlistStillRefusesOthers(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(nil)
 	err := provider.run("ec2", "describe-key-pairs", nil)
 	if err == nil || !strings.Contains(err.Error(), "`aws ec2 describe-key-pairs`") || len(cli.calls) != 0 {
@@ -686,6 +699,7 @@ func awsFullAccountWithZone(ip string) map[string][]fakeAwsResult {
 // account the record plans as awaiting the address and apply sends the
 // allocated address in the record batch.
 func TestAwsReferenceResolvesAfterTheAddressIsCreated(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"resourcegroupstaggingapi get-resources": {{out: awsEmptyTaggingJSON}},
 		"iam list-roles":                         {{out: `{"Roles":[]}`}},
@@ -741,6 +755,7 @@ func TestAwsReferenceResolvesAfterTheAddressIsCreated(t *testing.T) {
 // update whose diff shows the resolved address, and -k dnsRecordSet still
 // reads the address to resolve the reference.
 func TestAwsReferenceResolvesFromLiveState(t *testing.T) {
+	t.Parallel()
 	provider, _ := newAwsFake(awsFullAccountWithZone("203.0.113.10"))
 	changes, err := Plan(provider, awsReferenceBundle(), &Options{Provider: "aws", PruneDNS: true})
 	if err != nil || len(changes) != 0 {
@@ -770,6 +785,7 @@ func TestAwsReferenceResolvesFromLiveState(t *testing.T) {
 // TestAwsUnresolvedReferenceFailsBeforeDNS — AT5: a record whose reference
 // has no output fails apply before any DNS call.
 func TestAwsUnresolvedReferenceFailsBeforeDNS(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{"route53 list-hosted-zones-by-name": {{out: awsZoneListJSON}}})
 	record := DnsRecord{Provider: "aws", Zone: "example.com", RecordType: "A", Name: "docs", TTL: 300, Values: []string{awsReference}}
 	err := Apply(provider, []Change{{Kind: "dnsRecordSet", Action: ActionCreate, Key: record.Key(), Target: Target{Kind: TargetDns, Dns: record}}}, &Options{Provider: "aws"}, nil)
@@ -844,6 +860,7 @@ func grounded(t *testing.T, provider *AwsProvider) {
 // apply creates the budget with its alerts and tag, then the check on the
 // allocated address with its topic, subscription, and alarm in us-east-1.
 func TestAwsCreatesBudgetAndHealthCheck(t *testing.T) {
+	t.Parallel()
 	recorded := map[string][]fakeAwsResult{
 		"sts get-caller-identity":                {{out: awsIdentityJSON}},
 		"resourcegroupstaggingapi get-resources": {{out: awsEmptyTaggingJSON}},
@@ -949,6 +966,7 @@ func TestAwsCreatesBudgetAndHealthCheck(t *testing.T) {
 // updates with diffs naming them, and apply swaps the notification and
 // updates the check.
 func TestAwsPlansMonitoringAgainstRecordedAccount(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsFullAccountWithMonitoring(awsBudgetNotifications, awsHealthCheckJSON("HTTPS", 3)))
 	provider.region = "us-east-2"
 	grounded(t, provider)
@@ -999,6 +1017,7 @@ func TestAwsPlansMonitoringAgainstRecordedAccount(t *testing.T) {
 // TestAwsHealthCheckProtocolChangeIsReplace — AT4: a live check on another
 // protocol plans a replace and apply refuses it.
 func TestAwsHealthCheckProtocolChangeIsReplace(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsFullAccountWithMonitoring(awsBudgetNotifications, awsHealthCheckJSON("HTTP", 3)))
 	grounded(t, provider)
 	options := &Options{Provider: "aws", PruneDNS: true}
@@ -1019,6 +1038,7 @@ func TestAwsHealthCheckProtocolChangeIsReplace(t *testing.T) {
 // left alone by default and, with -M, deleted check first then budget, the
 // alarm and topic going before the check.
 func TestAwsPrunesMonitoringOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
 	other := awsMonitoringBundle()
 	other.Budgets[0].Name = "other-monthly"
 	other.HealthChecks[0].Name = "other-site"
@@ -1075,6 +1095,7 @@ func TestAwsPrunesMonitoringOnlyWhenAsked(t *testing.T) {
 // instance profile and no role, yet the role is found under /attune/ and
 // never recreated; a role outside the path is never pruned.
 func TestAwsFindsRoleByPathNotTaggingAPI(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsFullAccount(awsSecurityGroupJSON, awsInstanceJSON("ami-0example", "example")))
 	changes, err := Plan(provider, awsHostBundle(), &Options{Provider: "aws", PruneHosts: true})
 	if err != nil || len(changes) != 0 {
@@ -1096,6 +1117,7 @@ func TestAwsFindsRoleByPathNotTaggingAPI(t *testing.T) {
 // while an untagged bucket and one whose tags cannot be read are never
 // listed or pruned.
 func TestAwsFindsBucketsInAnyRegion(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"s3api list-buckets":            {{out: `{"Buckets":[{"Name":"example-attune-backups"},{"Name":"plain-bucket"},{"Name":"broken-bucket"}]}`}},
 		"s3api get-bucket-tagging":      {{out: awsBucketTagsJSON}, {out: `{"TagSet":[{"Key":"owner","Value":"someone"}]}`}, {exit: 254}},
@@ -1127,6 +1149,7 @@ func TestAwsFindsBucketsInAnyRegion(t *testing.T) {
 // list-health-checks and batched tags; an untagged check is invisible even
 // under -M, and twelve ids take two tag calls.
 func TestAwsFindsHealthChecksByListing(t *testing.T) {
+	t.Parallel()
 	provider, _ := newAwsFake(awsFullAccountWithMonitoring(awsBudgetNotifications, awsHealthCheckJSON("HTTPS", 3)))
 	grounded(t, provider)
 	changes, err := Plan(provider, awsMonitoringBundle(), &Options{Provider: "aws", PruneDNS: true, PruneMonitoring: true})
@@ -1168,6 +1191,7 @@ func TestAwsFindsHealthChecksByListing(t *testing.T) {
 // TestAwsAllowlistMatchesDiscovery — AT4: the retired pairs are refused,
 // the new ones allowed, and the tagging API is asked only about EC2.
 func TestAwsAllowlistMatchesDiscovery(t *testing.T) {
+	t.Parallel()
 	for _, pair := range []string{"route53 get-health-check", "route53 list-tags-for-resource"} {
 		if awsAllowedCommands[pair] {
 			t.Errorf("%s still allowlisted", pair)
@@ -1193,6 +1217,7 @@ func TestAwsAllowlistMatchesDiscovery(t *testing.T) {
 // twice succeeds on the third try after two five-second sleeps; one that
 // keeps failing is reported after six retries and thirty seconds.
 func TestAwsLaunchRetriesWhileProfilePropagates(t *testing.T) {
+	t.Parallel()
 	newProvider := func(results []fakeAwsResult) (*AwsProvider, *fakeAwsCli, *[]time.Duration) {
 		provider, cli := newAwsFake(map[string][]fakeAwsResult{
 			"ec2 describe-images": {{out: `{"Images":[{"RootDeviceName":"/dev/xvda"}]}`}},
@@ -1231,6 +1256,7 @@ func TestAwsLaunchRetriesWhileProfilePropagates(t *testing.T) {
 // for a while; the address attaches only once it runs, and an instance
 // that stops being pending without running is reported.
 func TestAwsAddressWaitsForTheInstanceToRun(t *testing.T) {
+	t.Parallel()
 	stateJSON := func(state string) string {
 		return `{"Reservations":[{"Instances":[{"InstanceId":"i-0new","State":{"Name":"` + state + `"},"Tags":[{"Key":"Name","Value":"example-host"}]}]}]}`
 	}
@@ -1303,6 +1329,7 @@ func alertChainStaysInAlarmRegion(t *testing.T, cli *fakeAwsCli, from int) {
 // four NotAction entries an organization's region guardrail needs for the
 // health check's alert chain in us-east-1.
 func TestAwsDocNamesHealthCheckGuardrailEntries(t *testing.T) {
+	t.Parallel()
 	readme, err := os.ReadFile(filepath.Join("..", "..", "docs", "aws.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -1344,6 +1371,7 @@ func newAlertChainCheck() HealthCheck {
 // subscriptions come before the Route 53 check, and the alarm comes last.
 // The call returns the new check's id for the applied line.
 func TestAwsHealthCheckCreatesTopicBeforeCheck(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsAlertChainAccount(nil))
 	id, err := provider.PutHealthCheck(newAlertChainCheck())
 	if err != nil || id != "hc-new" {
@@ -1360,6 +1388,7 @@ func TestAwsHealthCheckCreatesTopicBeforeCheck(t *testing.T) {
 // create-topic stops before the Route 53 check, a rejected alarm leaves a
 // check the next plan completes, and both errors name the guardrail fix.
 func TestAwsHealthCheckDenialNamesTheGuardrailFix(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsAlertChainAccount(map[string][]fakeAwsResult{"sns create-topic": {{exit: 254}}}))
 	_, err := provider.PutHealthCheck(newAlertChainCheck())
 	for _, want := range []string{"sns create-topic", "AWS rejected the request", "UsEast1Partitional"} {
@@ -1393,6 +1422,7 @@ func TestAwsHealthCheckDenialNamesTheGuardrailFix(t *testing.T) {
 // SNS read in us-east-1 names the guardrail fix; another exit code or a
 // rejected Route 53 call does not.
 func TestAwsGuardrailHintOnlyForRejectedAlarmRegionCalls(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, pair string
 		exit       int
@@ -1419,6 +1449,7 @@ func TestAwsGuardrailHintOnlyForRejectedAlarmRegionCalls(t *testing.T) {
 // image, and plan never reads the parameter for it, so a new release of
 // the parameter's image is not drift.
 func TestAwsImageParameterIsResolvedOnlyAtCreate(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(awsFullAccount(awsSecurityGroupJSON, awsInstanceJSON("ami-0old", "example")))
 	bundle := awsHostBundle()
 	if isImageID(bundle.Instances[0].Image) {
@@ -1441,6 +1472,7 @@ func TestAwsImageParameterIsResolvedOnlyAtCreate(t *testing.T) {
 // is read from parameter metadata, and a failed write's error carries no
 // value.
 func TestParameterStoreSinkKeepsValueOffTheCommandLine(t *testing.T) {
+	t.Parallel()
 	provider, cli := newAwsFake(map[string][]fakeAwsResult{
 		"ssm put-parameter":       {{out: `{"Version":2,"Tier":"Standard"}`}},
 		"ssm describe-parameters": {{out: `{"Parameters":[{"Name":"/app/host","Type":"SecureString"}]}`}, {out: `{"Parameters":[]}`}},
@@ -1489,6 +1521,7 @@ func TestParameterStoreSinkKeepsValueOffTheCommandLine(t *testing.T) {
 // TestCliExitNamesItsFailureClass: a failing call names the AWS CLI's
 // failure class for its exit code, and never the CLI's output.
 func TestCliExitNamesItsFailureClass(t *testing.T) {
+	t.Parallel()
 	for code, want := range map[int]string{
 		252: "aws ssm put-parameter failed with exit 252: the command line or a parameter value was invalid",
 		253: "aws ssm put-parameter failed with exit 253: the CLI's configuration or credentials are invalid",

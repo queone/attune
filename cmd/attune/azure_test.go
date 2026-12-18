@@ -42,6 +42,7 @@ func (t *syntheticTransport) Send(req *HTTPRequest) (*HTTPResponse, error) {
 }
 
 func TestSecurityGroupAliasUsesGroupLookupCaseInsensitively(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	provider := NewAzureProviderWith(syntheticCli{}, &syntheticTransport{urls: &urls}, "", "")
 
@@ -61,6 +62,7 @@ func TestSecurityGroupAliasUsesGroupLookupCaseInsensitively(t *testing.T) {
 }
 
 func TestLiteralPrincipalIdSkipsDirectoryLookupWithoutAType(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	provider := NewAzureProviderWith(syntheticCli{}, &syntheticTransport{urls: &urls}, "", "")
 	principal := "00000000-0000-0000-0000-000000000003"
@@ -79,6 +81,7 @@ func TestLiteralPrincipalIdSkipsDirectoryLookupWithoutAType(t *testing.T) {
 
 // TestOriginEncodingIsStrict pins percentEncode's exact test vector — AT13.
 func TestOriginEncodingIsStrict(t *testing.T) {
+	t.Parallel()
 	got := percentEncode("a b/'")
 	want := "a%20b%2F%27"
 	if got != want {
@@ -91,6 +94,7 @@ func TestOriginEncodingIsStrict(t *testing.T) {
 // QueryEscape encodes space as "+" (not "%20"), and PathEscape leaves "@"
 // unescaped (a realistic character in a UPN-style principal name) — AT13.
 func TestPercentEncodeDivergesFromStdlibURLEscape(t *testing.T) {
+	t.Parallel()
 	spaceInput := "a b/'"
 	if url.QueryEscape(spaceInput) == percentEncode(spaceInput) {
 		t.Errorf("percentEncode should diverge from url.QueryEscape on %q", spaceInput)
@@ -108,6 +112,7 @@ func TestPercentEncodeDivergesFromStdlibURLEscape(t *testing.T) {
 // must resolve to the same resource ID here, or apply would create
 // duplicates instead of updating them.
 func TestRoleIdsAreStable(t *testing.T) {
+	t.Parallel()
 	first := deterministicUUID("same")
 	second := deterministicUUID("same")
 	if first != second {
@@ -125,6 +130,7 @@ func TestRoleIdsAreStable(t *testing.T) {
 }
 
 func TestArmScopesRoundTripIntoTypedFields(t *testing.T) {
+	t.Parallel()
 	scope := parseArmScope("/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/example-resources/providers/Microsoft.Network/dnsZones/example.com")
 	if scope.ResourceGroup != "example-resources" {
 		t.Errorf("ResourceGroup = %q, want %q", scope.ResourceGroup, "example-resources")
@@ -144,6 +150,7 @@ func TestArmScopesRoundTripIntoTypedFields(t *testing.T) {
 
 // TestSensitiveErrorsAreRedacted pins sanitizeBody's exact behavior — AT12.
 func TestSensitiveErrorsAreRedacted(t *testing.T) {
+	t.Parallel()
 	got := sanitizeBody([]byte(`{"access_token":"secret"}`))
 	want := "provider response was redacted"
 	if got != want {
@@ -156,6 +163,7 @@ func TestSensitiveErrorsAreRedacted(t *testing.T) {
 // fragments — reach the returned error, not just sanitizeBody in
 // isolation — AT12.
 func TestNon2xxResponseRedactsSensitiveBody(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	transport := &syntheticTransport{
 		urls:      &urls,
@@ -178,6 +186,7 @@ func TestNon2xxResponseRedactsSensitiveBody(t *testing.T) {
 // attach the bearer token to (or ever call the transport for) any URL
 // outside the ARM/Graph origins — AT11.
 func TestOriginAllowlistRejectsUnknownHosts(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	provider := NewAzureProviderWith(syntheticCli{}, &syntheticTransport{urls: &urls}, "", "")
 	_, err := provider.request("GET", "https://evil.example.com/data", nil)
@@ -195,6 +204,7 @@ func TestOriginAllowlistRejectsUnknownHosts(t *testing.T) {
 // TestPaginationFollowsNextLink confirms pages() follows both ARM's
 // "nextLink" and Graph's "@odata.nextLink" until exhausted — AT16.
 func TestPaginationFollowsNextLink(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	transport := &syntheticTransport{
 		urls: &urls,
@@ -220,6 +230,7 @@ func TestPaginationFollowsNextLink(t *testing.T) {
 // actual HTTP request built by a live-command call: the Authorization
 // bearer header, method, and DNS api-version selection — AT8.
 func TestRequestConstructionIncludesBearerTokenAndAPIVersion(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	var requests []*HTTPRequest
 	provider := NewAzureProviderWith(syntheticCli{}, &syntheticTransport{urls: &urls, requests: &requests}, "sub-1", "rg-1")
@@ -256,6 +267,7 @@ func TestRequestConstructionIncludesBearerTokenAndAPIVersion(t *testing.T) {
 }
 
 func TestPaginationFollowsODataNextLink(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	transport := &syntheticTransport{
 		urls: &urls,
@@ -278,6 +290,7 @@ func TestPaginationFollowsODataNextLink(t *testing.T) {
 // mapping: success means the zone exists, not-found means it does not,
 // and any other status is a redacted error.
 func TestHasZoneMapsStatusesWithoutLeakingBodies(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		status  int
@@ -344,6 +357,7 @@ const liveAppJSON = `{"value":[{"id":"app-object","appId":"app-client","signInAu
 // sign-in fields and credentials, and returns their names and dates
 // without any value.
 func TestGetAppReadsSignInFieldsAndSecretNames(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	transport := &syntheticTransport{urls: &urls, responses: []*HTTPResponse{
 		{Status: 200, Body: []byte(liveAppJSON)},
@@ -368,6 +382,7 @@ func TestGetAppReadsSignInFieldsAndSecretNames(t *testing.T) {
 // TestPutGroupReturnsTheCreatedObjectID — AT7: creating a security group
 // returns the object id Graph gave it, for the applied line.
 func TestPutGroupReturnsTheCreatedObjectID(t *testing.T) {
+	t.Parallel()
 	var urls []string
 	var requests []*HTTPRequest
 	transport := &syntheticTransport{urls: &urls, requests: &requests, responses: []*HTTPResponse{
@@ -389,6 +404,7 @@ func TestPutGroupReturnsTheCreatedObjectID(t *testing.T) {
 // managed fields in its body, an update PATCHes them, and an app with no
 // managed field sends no PATCH.
 func TestPutAppSendsSignInPayloadOnCreateAndUpdate(t *testing.T) {
+	t.Parallel()
 	audience := "AzureADMyOrg"
 	app := AppRegistration{Name: "site", SignInAudience: audience, RedirectURIs: []string{"https://example.com/cb"}, IDTokenIssuance: new(true)}
 	bodyOf := func(req *HTTPRequest) map[string]any {
@@ -464,6 +480,8 @@ func TestPutAppSendsSignInPayloadOnCreateAndUpdate(t *testing.T) {
 // addPassword with the display name and an expiry validForDays from now
 // and returns the one-time value; removing posts removePassword with the
 // key id.
+//
+//gavel:serial replaces the package clock now
 func TestAppSecretsAddAndRemoveThroughGraph(t *testing.T) {
 	restore := now
 	now = func() time.Time { return time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC) }
@@ -530,6 +548,7 @@ func TestAppSecretsAddAndRemoveThroughGraph(t *testing.T) {
 // az login guidance before any request, and the signed-in tenant's calls
 // keep their own token.
 func TestAppCallsInAnotherTenantUseThatTenantsToken(t *testing.T) {
+	t.Parallel()
 	other := "22222222-2222-2222-2222-222222222222"
 	var tenants []string
 	var urls []string
@@ -573,6 +592,7 @@ func TestAppCallsInAnotherTenantUseThatTenantsToken(t *testing.T) {
 // planning a new zone, a plain missing zone still reads as absent, and any
 // other ARM 404 carries the subscription and resource group.
 func TestArmNotFoundNamesTheTarget(t *testing.T) {
+	t.Parallel()
 	respond := func(code string) *AzureProvider {
 		var urls []string
 		body := `{"error":{"code":"` + code + `","message":"tenant detail"}}`

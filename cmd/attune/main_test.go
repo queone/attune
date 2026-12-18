@@ -44,6 +44,7 @@ func captureRun(t *testing.T, args []string) (code int, stdout, stderr string) {
 	return code, string(outBytes), string(errBytes)
 }
 
+//gavel:serial sets environment variables and swaps os.Stdout and os.Stderr
 func TestVersionOutput(t *testing.T) {
 	for _, args := range [][]string{{"-v"}, {"--version"}, {"v"}, {"version"}} {
 		code, out, errOut := captureRun(t, args)
@@ -60,6 +61,7 @@ func TestVersionOutput(t *testing.T) {
 	}
 }
 
+//gavel:serial sets environment variables and swaps os.Stdout and os.Stderr
 func TestHelpOutput(t *testing.T) {
 	for _, args := range [][]string{{}, {"-h"}, {"--help"}, {"h"}, {"help"}} {
 		code, out, _ := captureRun(t, args)
@@ -94,6 +96,7 @@ func TestHelpOutput(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestHelpHeaderAndHeadingsAreBoldWhite(t *testing.T) {
 	plain := color.ClearCode(usage())
 	defer color.SetEnabled(true)()
@@ -122,6 +125,7 @@ func TestHelpHeaderAndHeadingsAreBoldWhite(t *testing.T) {
 // The root README points readers to the help instead of copying it, so the
 // two can never drift apart, and it never uses the retired word bundle.
 func TestReadmePointsToHelpWithoutACopy(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +146,7 @@ func TestReadmePointsToHelpWithoutACopy(t *testing.T) {
 	}
 }
 
+//gavel:serial sets environment variables and swaps os.Stdout and os.Stderr
 func TestInvalidInputsIncludeRecoveryGuidance(t *testing.T) {
 	code, _, errOut := captureRun(t, []string{"unknown"})
 	if code != 2 {
@@ -179,6 +184,7 @@ func validateSyntheticSpec(t *testing.T, yaml string) (code int, stdout, stderr 
 }
 
 func TestLegacyPrincipalFormsValidateOfflineWithoutArtifacts(t *testing.T) {
+	t.Parallel()
 	code, _, errOut := validateSyntheticSpec(t,
 		"kind: roleAssignment\nprincipal: synthetic-group\nprincipalType: SeCuRiTyGrOuP\nrole: synthetic-role\nscope:\n  resourceGroup: synthetic-resources\n")
 	if code != 0 {
@@ -193,6 +199,7 @@ func TestLegacyPrincipalFormsValidateOfflineWithoutArtifacts(t *testing.T) {
 }
 
 func TestNamedPrincipalWithoutTypeHasRecoveryGuidance(t *testing.T) {
+	t.Parallel()
 	code, _, errOut := validateSyntheticSpec(t,
 		"kind: roleAssignment\nprincipal: synthetic-group\nrole: synthetic-role\nscope:\n  resourceGroup: synthetic-resources\n")
 	if code != 1 {
@@ -211,6 +218,7 @@ func TestNamedPrincipalWithoutTypeHasRecoveryGuidance(t *testing.T) {
 // Confirms exit 1 (not 2 — spec-content errors, not CLI-argument errors)
 // with the "attune: add:" contextual prefix, since add validates first.
 func TestInvalidSpecInputExitsOneWithRecoveryGuidance(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		yaml string
@@ -235,6 +243,7 @@ func TestInvalidSpecInputExitsOneWithRecoveryGuidance(t *testing.T) {
 const publicExampleRoot = "../../examples"
 
 func TestPublicExampleValidatesOfflineWithoutWrites(t *testing.T) {
+	t.Parallel()
 	before := collectFileNames(t, publicExampleRoot)
 	h := newHarness(t)
 	h.mustRun("init", "-N")
@@ -251,6 +260,7 @@ func TestPublicExampleValidatesOfflineWithoutWrites(t *testing.T) {
 }
 
 func TestPublicExampleHasOneOfEverySupportedKind(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadDir(t, filepath.Join(publicExampleRoot, "specs"))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -272,6 +282,7 @@ func TestPublicExampleHasOneOfEverySupportedKind(t *testing.T) {
 
 // TestPublicExampleContainsOnlySafeDocumentationValues — AT15.
 func TestPublicExampleContainsOnlySafeDocumentationValues(t *testing.T) {
+	t.Parallel()
 	forbidden := []string{
 		"/users/", "/home/", "c:\\",
 		"-----begin certificate-----", "-----begin private key-----", "-----begin rsa private key-----",
@@ -371,6 +382,7 @@ const (
 	greenCode  = "\x1b[38;5;46m"
 )
 
+//gavel:serial changes gkit's global color switch
 func TestPlanBlockRendersYellowProspectiveWording(t *testing.T) {
 	restore := color.SetEnabled(true)
 	defer restore()
@@ -403,6 +415,7 @@ func TestPlanBlockRendersYellowProspectiveWording(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestApplyConfirmationRendersGreenPastTense(t *testing.T) {
 	restore := color.SetEnabled(true)
 	defer restore()
@@ -434,6 +447,7 @@ func TestApplyConfirmationRendersGreenPastTense(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestRenderingUncoloredWhenColorDisabled(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -451,6 +465,7 @@ func TestRenderingUncoloredWhenColorDisabled(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestZeroChangeApplyTrailerHasNoChangeLines(t *testing.T) {
 	restore := color.SetEnabled(true)
 	defer restore()
@@ -462,6 +477,7 @@ func TestZeroChangeApplyTrailerHasNoChangeLines(t *testing.T) {
 }
 
 func TestGroundingAndValidateLinesAppendContentVersion(t *testing.T) {
+	t.Parallel()
 	if got, want := groundingLine("azure", 6, "v1.2.3"), "attune: provider=azure specs=6 authenticated=yes content=v1.2.3\n"; got != want {
 		t.Errorf("groundingLine with version = %q, want %q", got, want)
 	}
@@ -496,6 +512,7 @@ func validateWithConfig(t *testing.T, config string) (code int, stdout, stderr s
 }
 
 func TestValidateOutputIncludesDeclaredContentVersion(t *testing.T) {
+	t.Parallel()
 	code, out, errOut := validateWithConfig(t, "provider: azure\nspecs: specs\ncontent_version: v1.2.3\n")
 	if code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, errOut)
@@ -506,6 +523,7 @@ func TestValidateOutputIncludesDeclaredContentVersion(t *testing.T) {
 }
 
 func TestValidateOutputUnchangedWithoutContentVersion(t *testing.T) {
+	t.Parallel()
 	code, out, errOut := validateWithConfig(t, "provider: azure\nspecs: specs\n")
 	if code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, errOut)
@@ -515,6 +533,7 @@ func TestValidateOutputUnchangedWithoutContentVersion(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestDnsZoneCreateRendersStandardCreatedLine(t *testing.T) {
 	restore := color.SetEnabled(true)
 	defer restore()
@@ -530,6 +549,7 @@ func TestDnsZoneCreateRendersStandardCreatedLine(t *testing.T) {
 }
 
 func TestVerboseFlagParses(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{{"-V"}, {"--verbose"}} {
 		overrides, err := parseFlags(args)
 		if err != nil {
@@ -547,6 +567,7 @@ func TestVerboseFlagParses(t *testing.T) {
 	}
 }
 
+//gavel:serial changes gkit's global color switch
 func TestVerbosePlanBlockShowsFieldDiffs(t *testing.T) {
 	restore := color.SetEnabled(true)
 	defer restore()
@@ -579,6 +600,7 @@ func TestVerbosePlanBlockShowsFieldDiffs(t *testing.T) {
 }
 
 func TestRenderFieldDiffForms(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		diff FieldDiff
 		want string
@@ -597,6 +619,7 @@ func TestRenderFieldDiffForms(t *testing.T) {
 // The help screen follows the shared standard: three header lines, then the
 // sections the renderer accepts, with the standard rows left to the renderer.
 func TestHelpDocFollowsTheStandard(t *testing.T) {
+	t.Parallel()
 	if err := helpDoc().Check(); err != nil {
 		t.Fatal(err)
 	}
@@ -605,6 +628,7 @@ func TestHelpDocFollowsTheStandard(t *testing.T) {
 // TestProviderFlagMustNameARegisteredProvider — AT2: -P nope fails before
 // any live call and lists the registered providers; -P azure validates.
 func TestProviderFlagMustNameARegisteredProvider(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	_, errs := h.mustFail(1, "validate", "-P", "nope")
@@ -620,6 +644,8 @@ func TestProviderFlagMustNameARegisteredProvider(t *testing.T) {
 // providers grounds and plans both in name order, then applies both, with
 // one grounding line, one diagnostic line, one plan block, and one apply
 // block each.
+//
+//gavel:serial changes the provider registry and gkit's global color switch
 func TestLiveRunPrintsOneBlockPerProvider(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -672,6 +698,7 @@ func TestLiveRunPrintsOneBlockPerProvider(t *testing.T) {
 // TestAwsExampleValidatesOffline — AT1: the second public example, an aws
 // store with one Route 53 record set, validates offline without writes.
 func TestAwsExampleValidatesOffline(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join("..", "..", "examples", "aws")
 	before := collectFileNames(t, root)
 	h := newHarness(t)
@@ -690,6 +717,7 @@ func TestAwsExampleValidatesOffline(t *testing.T) {
 // TestAwsExampleHasOneOfEveryHostKind — AT1: the aws example holds one
 // spec per kind the aws provider supports.
 func TestAwsExampleHasOneOfEveryHostKind(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadDir(t, filepath.Join("..", "..", "examples", "aws", "specs"))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -713,6 +741,7 @@ func TestAwsExampleHasOneOfEveryHostKind(t *testing.T) {
 // TestPruneHostsFlagParsesAndDefaultsOff — AT6: -H and --prune-hosts parse
 // in both forms and host pruning is off without them.
 func TestPruneHostsFlagParsesAndDefaultsOff(t *testing.T) {
+	t.Parallel()
 	if Resolve(nil, Overrides{}).PruneHosts {
 		t.Error("PruneHosts defaults on")
 	}
@@ -730,6 +759,8 @@ func TestPruneHostsFlagParsesAndDefaultsOff(t *testing.T) {
 
 // TestPruneMonitoringFlagParses — AT6: -M and --prune-monitoring parse and
 // the help shows the flag off by default.
+//
+//gavel:serial sets environment variables and swaps os.Stdout and os.Stderr
 func TestPruneMonitoringFlagParses(t *testing.T) {
 	for _, args := range [][]string{{"-M"}, {"--prune-monitoring"}} {
 		overrides, err := parseFlags(args)
@@ -747,6 +778,7 @@ func TestPruneMonitoringFlagParses(t *testing.T) {
 // aws block naming us-east-1 still validates OK but warns on stderr, since
 // an organization's region guardrail denies regional services there.
 func TestValidateWarnsWhenConfiguredRegionIsManagementRegion(t *testing.T) {
+	t.Parallel()
 	code, out, errs := validateWithConfig(t, "provider: aws\naws:\n  region: us-east-1\n")
 	want := "attune: warning: attune.yaml aws.region names us-east-1" + managementRegionHint + "\n"
 	if code != 0 || !strings.HasPrefix(out, "attune validate: OK (1 specs)") || errs != want {
@@ -757,6 +789,7 @@ func TestValidateWarnsWhenConfiguredRegionIsManagementRegion(t *testing.T) {
 // TestValidateWarnsWhenBucketNamesManagementRegion: a bucket whose region is
 // us-east-1 validates OK with one warning naming the bucket.
 func TestValidateWarnsWhenBucketNamesManagementRegion(t *testing.T) {
+	t.Parallel()
 	code, out, errs := validateSyntheticSpec(t, "provider: aws\nkind: bucket\nname: backups\nregion: us-east-1\nencryption: aes256\n")
 	want := "attune: warning: bucket backups names region us-east-1" + managementRegionHint + "\n"
 	if code != 0 || !strings.HasPrefix(out, "attune validate: OK (1 specs)") || errs != want {
@@ -767,6 +800,7 @@ func TestValidateWarnsWhenBucketNamesManagementRegion(t *testing.T) {
 // TestValidateStaysQuietForWorkloadRegion: a workload region in the aws block
 // or a bucket produces no warning.
 func TestValidateStaysQuietForWorkloadRegion(t *testing.T) {
+	t.Parallel()
 	if code, _, errs := validateWithConfig(t, "provider: aws\naws:\n  region: us-east-2\n"); code != 0 || errs != "" {
 		t.Fatalf("config: code=%d stderr=%q, want silence", code, errs)
 	}
@@ -778,6 +812,7 @@ func TestValidateStaysQuietForWorkloadRegion(t *testing.T) {
 // TestAzureDocAndExampleCoverSignInFields — AT6: the azure provider doc
 // names every sign-in field, and the example registration declares them.
 func TestAzureDocAndExampleCoverSignInFields(t *testing.T) {
+	t.Parallel()
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "azure.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -799,6 +834,7 @@ func TestAzureDocAndExampleCoverSignInFields(t *testing.T) {
 // TestDiagnosticLineListsOtherTenants — AT5: the diagnostic suffix names
 // the signed-in tenant and each other tenant only when one is declared.
 func TestDiagnosticLineListsOtherTenants(t *testing.T) {
+	t.Parallel()
 	if got := tenantsSuffix("home", nil); got != "" {
 		t.Errorf("no other tenants: %q", got)
 	}
@@ -811,6 +847,8 @@ func TestDiagnosticLineListsOtherTenants(t *testing.T) {
 // by a delivery target is grounded first with specs=0 and no plan block,
 // is grounded once when it also holds specs, and stops the run before any
 // plan when it cannot be reached.
+//
+//gavel:serial changes the provider registry and gkit's global color switch
 func TestDeliveryProviderIsGroundedBeforeAnyPlan(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()
@@ -866,6 +904,7 @@ func TestDeliveryProviderIsGroundedBeforeAnyPlan(t *testing.T) {
 // TestDocsDescribeSecretDelivery — AT6: the azure doc names deliverTo and
 // the delivered line, and the aws doc names the parameter write.
 func TestDocsDescribeSecretDelivery(t *testing.T) {
+	t.Parallel()
 	for file, wants := range map[string][]string{
 		"azure.md": {"`deliverTo`", "value delivered to aws parameter"},
 		"aws.md":   {"`ssm put-parameter`", "`SecureString`"},
@@ -886,6 +925,8 @@ func TestDocsDescribeSecretDelivery(t *testing.T) {
 // holding an address referenced by one that sorts before it plans and
 // applies first, every plan block precedes every apply block, and the
 // record is sent with the address the other provider's apply returned.
+//
+//gavel:serial changes the provider registry and gkit's global color switch
 func TestReferencedProviderPlansAndAppliesFirst(t *testing.T) {
 	restore := color.SetEnabled(false)
 	defer restore()

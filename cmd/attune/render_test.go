@@ -21,6 +21,7 @@ func renderedDir(t *testing.T, out string) string {
 }
 
 func TestRenderWritesTheSpecsAndRoundTrips(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.initAndAdd()
 	out := h.mustRun("render")

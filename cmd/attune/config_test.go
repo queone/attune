@@ -7,6 +7,7 @@ import (
 )
 
 func TestDefaultsAreSafe(t *testing.T) {
+	t.Parallel()
 	settings := Resolve(nil, Overrides{})
 	if !settings.PruneDNS {
 		t.Errorf("PruneDNS = false, want true")
@@ -20,6 +21,7 @@ func TestDefaultsAreSafe(t *testing.T) {
 }
 
 func TestExpansionPreservesUnicodeText(t *testing.T) {
+	t.Parallel()
 	got, err := expandEnvironment("specs: café\n")
 	if err != nil {
 		t.Fatalf("expandEnvironment: %v", err)
@@ -29,6 +31,7 @@ func TestExpansionPreservesUnicodeText(t *testing.T) {
 	}
 }
 
+//gavel:serial sets environment variables
 func TestConfigEnvironmentExpansion(t *testing.T) {
 	t.Setenv("ATTUNE_TEST_SUBSCRIPTION", "expanded-subscription-id")
 	content := "provider: azure\nazure:\n  subscription: $ATTUNE_TEST_SUBSCRIPTION\n  resource_group: ${ATTUNE_TEST_SUBSCRIPTION}-rg\nspecs: specs\n"
@@ -44,6 +47,7 @@ func TestConfigEnvironmentExpansion(t *testing.T) {
 	}
 }
 
+//gavel:serial sets environment variables
 func TestResolvePrecedenceFlagOverEnvOverFileOverDefault(t *testing.T) {
 	t.Setenv("ARM_SUBSCRIPTION_ID", "")
 	t.Setenv("ARM_RESOURCE_GROUP", "")
@@ -77,6 +81,7 @@ func TestResolvePrecedenceFlagOverEnvOverFileOverDefault(t *testing.T) {
 }
 
 func TestContentVersionParsesAndResolves(t *testing.T) {
+	t.Parallel()
 	cfg, err := ParseConfig([]byte("provider: azure\nspecs: specs\ncontent_version: v1.2.3\n"))
 	if err != nil {
 		t.Fatalf("ParseConfig: %v", err)
@@ -91,6 +96,7 @@ func TestContentVersionParsesAndResolves(t *testing.T) {
 }
 
 func TestContentVersionAbsentResolvesEmpty(t *testing.T) {
+	t.Parallel()
 	settings := Resolve(&Config{}, Overrides{})
 	if settings.ContentVersion != "" {
 		t.Errorf("ContentVersion = %q, want empty", settings.ContentVersion)
@@ -98,6 +104,7 @@ func TestContentVersionAbsentResolvesEmpty(t *testing.T) {
 }
 
 func TestUnknownKeyStillRejectedBesideContentVersion(t *testing.T) {
+	t.Parallel()
 	_, err := ParseConfig([]byte("provider: azure\ncontent_version: v1.2.3\nbogus_key: nope\n"))
 	if err == nil || !strings.Contains(err.Error(), `"bogus_key"`) {
 		t.Errorf("ParseConfig error = %v, want unknown-field rejection naming bogus_key", err)
@@ -105,6 +112,7 @@ func TestUnknownKeyStillRejectedBesideContentVersion(t *testing.T) {
 }
 
 func TestSpecsKeyIsAcceptedAndIgnored(t *testing.T) {
+	t.Parallel()
 	cfg, err := ParseConfig([]byte("provider: azure\nspecs: anything/at/all\n"))
 	if err != nil {
 		t.Fatalf("ParseConfig with a specs key: %v", err)
@@ -117,6 +125,8 @@ func TestSpecsKeyIsAcceptedAndIgnored(t *testing.T) {
 // TestProviderBlocksFollowTheRegistry — AT11: a block named after a
 // registered provider parses and is kept raw for it, an unregistered block
 // is an unknown key, and the azure block still parses as before.
+//
+//gavel:serial changes the provider registry
 func TestProviderBlocksFollowTheRegistry(t *testing.T) {
 	if _, err := ParseConfig([]byte("provider: azure\ndnsonly:\n  token: x\n")); err == nil || !strings.Contains(err.Error(), `"dnsonly"`) {
 		t.Fatalf("unregistered block: %v", err)
@@ -140,6 +150,7 @@ func TestProviderBlocksFollowTheRegistry(t *testing.T) {
 // TestPruneHostsParsesFromConfig — AT6: prune.hosts parses, resolves, and
 // stays off when absent.
 func TestPruneHostsParsesFromConfig(t *testing.T) {
+	t.Parallel()
 	cfg, err := ParseConfig([]byte("provider: aws\nprune:\n  hosts: true\n"))
 	if err != nil {
 		t.Fatalf("ParseConfig: %v", err)
@@ -157,6 +168,7 @@ func TestPruneHostsParsesFromConfig(t *testing.T) {
 }
 
 func TestPruneMonitoringParsesFromConfig(t *testing.T) {
+	t.Parallel()
 	cfg, err := ParseConfig([]byte("provider: aws\nprune:\n  monitoring: true\n"))
 	if err != nil || cfg.PruneMonitoring == nil || !*cfg.PruneMonitoring || !Resolve(cfg, Overrides{}).PruneMonitoring {
 		t.Errorf("prune.monitoring: cfg=%+v err=%v", cfg, err)
@@ -169,9 +181,12 @@ func TestPruneMonitoringParsesFromConfig(t *testing.T) {
 // TestUnsetConfigVariableIsRefused: an unset ${VAR} in attune.yaml fails
 // with a message naming it, a variable set to "" still expands, and a
 // full-line comment is never expanded.
+//
+//gavel:serial sets environment variables
 func TestUnsetConfigVariableIsRefused(t *testing.T) {
+	// t.Setenv records any inherited value and restores it at cleanup.
+	t.Setenv("ATTUNE_TEST_UNSET", "")
 	os.Unsetenv("ATTUNE_TEST_UNSET")
-	t.Cleanup(func() { os.Unsetenv("ATTUNE_TEST_UNSET") })
 	_, err := ParseConfig([]byte("provider: azure\nazure:\n  subscription: ${ATTUNE_TEST_UNSET}\n"))
 	if err == nil || !strings.Contains(err.Error(), "$ATTUNE_TEST_UNSET, which is not set") {
 		t.Errorf("unset variable: got %v", err)
@@ -182,5 +197,18 @@ func TestUnsetConfigVariableIsRefused(t *testing.T) {
 	}
 	if _, err := ParseConfig([]byte("# uses $ATTUNE_TEST_UNSET when set\nprovider: azure\n")); err != nil {
 		t.Errorf("comment line: %v", err)
+	}
+}
+
+// TestUnsetConfigVariableTestRestoresAnInheritedValue: the refusal test
+// unsets ATTUNE_TEST_UNSET, and its cleanup must give back a value the test
+// process inherited, so later tests still see it.
+//
+//gavel:serial sets environment variables
+func TestUnsetConfigVariableTestRestoresAnInheritedValue(t *testing.T) {
+	t.Setenv("ATTUNE_TEST_UNSET", "inherited")
+	t.Run("refusal", TestUnsetConfigVariableIsRefused)
+	if got, ok := os.LookupEnv("ATTUNE_TEST_UNSET"); !ok || got != "inherited" {
+		t.Errorf("ATTUNE_TEST_UNSET after the refusal test = %q (set %v), want %q", got, ok, "inherited")
 	}
 }

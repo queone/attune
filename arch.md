@@ -28,20 +28,14 @@ attune reads specs and `attune.yaml` from its encrypted store and validates them
 - `AGENTS.md`: base governance contract
 - `README.md`, `docs/`: the user-facing documentation; one file per provider plus `commands.md` and `store.md`
 - `plan.md`: prioritized roadmap and approved direction
-- `build.sh`: self-contained build / release-prep / release script (Bash 3.2+, no external tools)
-- `govna/development-cycle.md`: workflow from roadmap through release
-- `govna/ac-template.md`: acceptance-criteria template for new work
-- `govna/build-release.md`: build, test, and release rules
+- `build.sh`: the `gavel` launcher for the build, release prep, and release (Bash 5.0+)
+- `gavel/ac-template.md`: acceptance-criteria template for new work
+- `gavel/build-release.md`: build, test, and release rules
+- `gavel/development-guidelines.md`: code conventions
 
 ## Data And Control Flow
 
 attune resolves the store, opens it with the Keychain key, loads `attune.yaml` and the specs, and validates them offline. For `plan` and `apply` it then authenticates, reads live state, plans the changes, and prints them; `apply` makes them one at a time, printing each as it lands.
-
-## AC Lifecycle Control Flow
-
-The governed change path is `Draft → Audit → Refine → Implement → Ratify → Package`. Draft creates the AC; Audit, Refine, Implement, and Ratify are the four AC phases; Package is post-Ratify release preparation and is not a fifth phase.
-
-Integrated audit adoption is the only command-mediated phase exception. It can advance one emitted adoption AC through immediate Audit and no-edit Refine, but it cannot enter Implement. Every unpackaged AC with implementation in the unreleased state enters the pending release batch, including work awaiting Ratify. A private pre-Implement calculation prevents that complete batch from growing beyond one 80-byte prefix-plus-summary message. Package requires every member to be Ratified, rejects excluded implemented work, and rechecks the complete batch before prep. A named request such as `Package AC<N>+AC<M>` establishes a fitting multi-AC batch; a standalone Package alias reuses the complete batch already established in the active session.
 
 ## Architecture Notes
 
@@ -66,6 +60,10 @@ Integrated audit adoption is the only command-mediated phase exception. It can a
 - The `aws` provider's monitoring kinds compose services: a `healthCheck` is a Route 53 health check, an SNS topic, and a CloudWatch alarm, all in `us-east-1`; a `budget` is an AWS Budgets cost budget. Both are tagged and tag-discovered like the host kinds. Operating detail, timing retries included, lives in `docs/aws.md`.
 - A record value may reference another spec's live output (`${kind:name:field}`). The reconciler owns the mechanism: `validate` checks references offline, `Plan` resolves them from live state, and `Apply` records each applied output and fills pending references before the record is sent. A reference may cross providers: the live run orders a provider holding a referenced spec first and shares one output set across providers, each provider listing only its own resources.
 - lockbox comes from `github.com/queone/gkit` at a pinned version. Raise that version deliberately.
+
+## Product Direction
+
+A declarative reconciler that keeps cloud resources matching YAML specs kept in an encrypted store, with the live provider as the only source of truth. Each spec names its provider. `azure` holds DNS, groups, app registrations, roles, and resource groups; `aws` holds Route 53 DNS, a host of IAM role, bucket, firewall, instance, and static address, a cost budget, and an uptime check. Providers register their kinds through one registry so the core stays provider-neutral, and Cloudflare, Oracle Cloud, DigitalOcean, and others follow the same path.
 
 ## Conventions
 

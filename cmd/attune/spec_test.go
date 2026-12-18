@@ -11,6 +11,7 @@ import (
 )
 
 func TestFixtureLoadsEveryKind(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadDir(t, "testdata/specs")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -21,6 +22,7 @@ func TestFixtureLoadsEveryKind(t *testing.T) {
 }
 
 func TestDirectoryObjectIdRequiresExactUuidShape(t *testing.T) {
+	t.Parallel()
 	valid := []string{
 		"00000000-0000-0000-0000-000000000001",
 		"ABCDEF00-1234-5678-9ABC-DEF012345678",
@@ -43,6 +45,7 @@ func TestDirectoryObjectIdRequiresExactUuidShape(t *testing.T) {
 }
 
 func TestLoadSourcesParsesNamedContents(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir("testdata/specs")
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +99,7 @@ const dnsSpecYAML = "kind: dnsRecordSet\nzone: example.com\ntype: A\nname: www\n
 // azure loads tagged with it; a spec naming an unregistered provider fails
 // with the registered list.
 func TestSpecProviderFieldSelectsRegisteredProvider(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadSources([]specSource{{name: "dns.yaml", content: []byte("provider: azure\n" + dnsSpecYAML)}}, "azure")
 	if err != nil {
 		t.Fatalf("loadSources: %v", err)
@@ -112,6 +116,7 @@ func TestSpecProviderFieldSelectsRegisteredProvider(t *testing.T) {
 // TestSpecWithoutProviderUsesDefault — AT2: the default provider fills a
 // spec that omits the field, and an unknown default fails the same way.
 func TestSpecWithoutProviderUsesDefault(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadSources([]specSource{{name: "dns.yaml", content: []byte(dnsSpecYAML)}}, "azure")
 	if err != nil {
 		t.Fatalf("loadSources: %v", err)
@@ -127,6 +132,8 @@ func TestSpecWithoutProviderUsesDefault(t *testing.T) {
 // TestValidateRejectsKindTheProviderDoesNotSupport — AT3: a kind outside
 // the provider's registered kinds fails offline, and a supported kind
 // loads.
+//
+//gavel:serial changes the provider registry
 func TestValidateRejectsKindTheProviderDoesNotSupport(t *testing.T) {
 	registerDNSOnlyProvider(t)
 	group := "provider: dnsonly\nkind: securityGroup\nname: eng\n"
@@ -142,6 +149,8 @@ func TestValidateRejectsKindTheProviderDoesNotSupport(t *testing.T) {
 
 // TestDuplicateKeysAreScopedPerProvider — AT6: the same record set under
 // two providers is two resources; twice under one provider is a duplicate.
+//
+//gavel:serial changes the provider registry
 func TestDuplicateKeysAreScopedPerProvider(t *testing.T) {
 	registerDNSOnlyProvider(t)
 	bundle, err := loadSources([]specSource{
@@ -170,6 +179,7 @@ func TestDuplicateKeysAreScopedPerProvider(t *testing.T) {
 // defaults and reject a missing type, a rule without fromPort, an unknown
 // encryption value, and a provider that lacks the kind.
 func TestHostKindsValidateShapes(t *testing.T) {
+	t.Parallel()
 	load := func(doc string) (*Bundle, error) {
 		return loadSources([]specSource{{name: "spec.yaml", content: []byte(doc)}}, "azure")
 	}
@@ -205,6 +215,7 @@ func TestHostKindsValidateShapes(t *testing.T) {
 // metadataHopLimit parses from 1 to 64 and refuses an out-of-range value or
 // a string with the field named.
 func TestInstanceMetadataHopLimitValidates(t *testing.T) {
+	t.Parallel()
 	load := func(hopLimit string) (*Bundle, error) {
 		doc := "provider: aws\nkind: instance\nname: h\ntype: t4g.small\nimage: ami-0example\nmetadataHopLimit: " + hopLimit + "\nrootDisk:\n  size: 20\n"
 		return loadSources([]specSource{{name: "spec.yaml", content: []byte(doc)}}, "azure")
@@ -231,6 +242,7 @@ func TestInstanceMetadataHopLimitValidates(t *testing.T) {
 // the same provider loads, and each malformed or dangling form fails with
 // an error naming the value and the problem.
 func TestReferencesValidateOffline(t *testing.T) {
+	t.Parallel()
 	address := specSource{name: "address.yaml", content: []byte("provider: aws\nkind: staticAddress\nname: example-host\ninstance: example-host\n")}
 	record := func(value string) specSource {
 		return specSource{name: "dns.yaml", content: []byte("provider: aws\nkind: dnsRecordSet\nzone: example.com\ntype: A\nname: docs\nttl: 300\nvalues:\n  - '" + value + "'\n")}
@@ -257,6 +269,8 @@ func TestReferencesValidateOffline(t *testing.T) {
 // TestReferencesCrossProvidersOnce — AT1: a record may reference an address
 // on another provider; a name held on two providers and providers that
 // reference each other are refused with messages naming them.
+//
+//gavel:serial changes the provider registry
 func TestReferencesCrossProvidersOnce(t *testing.T) {
 	snapshot := snapshotRegistry()
 	t.Cleanup(func() { restoreRegistry(snapshot) })
@@ -290,6 +304,7 @@ func TestReferencesCrossProvidersOnce(t *testing.T) {
 // TestMonitoringKindsValidateShapes — AT1: budgets and health checks parse
 // with their defaults and reject the documented bad shapes.
 func TestMonitoringKindsValidateShapes(t *testing.T) {
+	t.Parallel()
 	load := func(doc string) (*Bundle, error) {
 		return loadSources([]specSource{{name: "spec.yaml", content: []byte(doc)}}, "azure")
 	}
@@ -345,6 +360,7 @@ secrets:
 // and tenant parse, an absent field stays unmanaged, and each bad value is
 // refused with a message naming the field.
 func TestAppRegistrationSignInFieldsParse(t *testing.T) {
+	t.Parallel()
 	bundle, err := loadSources([]specSource{{name: "app.yaml", content: []byte(signInAppYAML)}}, "azure")
 	if err != nil {
 		t.Fatalf("loadSources: %v", err)
@@ -411,6 +427,7 @@ func TestAppRegistrationSignInFieldsParse(t *testing.T) {
 // provider that accepts deliveries and a valid Parameter Store name, and
 // two secrets may not deliver to the same parameter.
 func TestSecretDeliverToParsesAndValidates(t *testing.T) {
+	t.Parallel()
 	spec := func(app, deliverTo string) string {
 		return "kind: appRegistration\nname: " + app + "\nsecrets:\n  - name: host\n    deliverTo:\n" + deliverTo
 	}

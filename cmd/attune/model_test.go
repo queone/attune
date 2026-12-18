@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestScopeRequiresResourceGroupForDnsZone(t *testing.T) {
+	t.Parallel()
 	scope := Scope{DnsZone: "example.com"}
 	if _, err := scope.ArmID("00000000-0000-0000-0000-000000000001"); err == nil {
 		t.Errorf("expected error for dnsZone scope without resourceGroup")
@@ -10,6 +11,7 @@ func TestScopeRequiresResourceGroupForDnsZone(t *testing.T) {
 }
 
 func TestDnsValuesAreOrderInsensitive(t *testing.T) {
+	t.Parallel()
 	left := DnsRecord{
 		Zone:       "example.com",
 		RecordType: "TXT",
@@ -25,6 +27,7 @@ func TestDnsValuesAreOrderInsensitive(t *testing.T) {
 }
 
 func TestLocationNormalizationTreatsFormattingAsEqual(t *testing.T) {
+	t.Parallel()
 	equal := [][2]string{
 		{"East US", "eastus"},
 		{"EastUS", "eastus"},
@@ -41,6 +44,7 @@ func TestLocationNormalizationTreatsFormattingAsEqual(t *testing.T) {
 }
 
 func TestOutputsResolveLeavesPendingReferencesAsWritten(t *testing.T) {
+	t.Parallel()
 	outputs := NewOutputs()
 	outputs.Record("staticAddress", "a", "publicIp", "203.0.113.10")
 	outputs.Record("instance", "i", "id", "")
