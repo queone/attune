@@ -3,6 +3,7 @@
 | Version | Summary |
 |---------|---------|
 | Unreleased | |
+| 1.19.6 | Update shared gavel files to v0.81.1; refill plan.md at 90 |
 | 1.19.5 | Update shared gavel files to v0.80.0 |
 | 1.19.4 | Update shared gavel files to v0.78.0 |
 | 1.19.3 | AC27 attune v1.19.3 moves to gavel; README install note; test env restore |
