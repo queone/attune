@@ -5,6 +5,13 @@
 The full text up to v1.19.2, with the blocks that some bullets here refer to, is in
 `git show v1.19.2:./history.md`, run from this folder.
 
+## v1.19.13
+
+Decisions:
+- No test proves that help or the README never names removed commands, by gavel's test rule. The
+  help ban also wrongly covered the live `diff` command.
+- The check that retired AWS command pairs stay refused remains, because it guards the allowlist.
+
 ## v1.19.3
 
 Decisions:

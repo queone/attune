@@ -88,11 +88,6 @@ func TestHelpOutput(t *testing.T) {
 				t.Errorf("%v: help output missing %q", args, want)
 			}
 		}
-		for _, gone := range []string{"bundle", "--specs", "push", "pull", "attune diff"} {
-			if strings.Contains(out, gone) {
-				t.Errorf("%v: help still mentions %q", args, gone)
-			}
-		}
 	}
 }
 
@@ -123,7 +118,7 @@ func TestHelpHeaderAndHeadingsAreBoldWhite(t *testing.T) {
 }
 
 // The root README points readers to the help instead of copying it, so the
-// two can never drift apart, and it never uses the retired word bundle.
+// two can never drift apart.
 func TestReadmePointsToHelpWithoutACopy(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile("../../README.md")
@@ -140,9 +135,6 @@ func TestReadmePointsToHelpWithoutACopy(t *testing.T) {
 		if header || strings.Contains(line, "Print attune v") {
 			t.Errorf("README carries a copy of the help: %q", line)
 		}
-	}
-	if strings.Contains(strings.ToLower(readme), "bundle") {
-		t.Fatal("README still uses the word bundle")
 	}
 }
 
