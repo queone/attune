@@ -3,6 +3,7 @@
 | Version | Summary |
 |---------|---------|
 | Unreleased | |
+| 1.19.15 | Update gavel to v0.99.0 |
 | 1.19.14 | Update gavel to v0.98.0 |
 | 1.19.13 | AC28 Tests drop the checks that help and README never name removed commands |
 | 1.19.12 | Update gavel to v0.97.0 |
